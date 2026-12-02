@@ -199,6 +199,16 @@ bool Zone::zsShip(const std::string& sid,ShipInfo& pose,double& kx,double& ky){F
  pose.x=p.x;pose.y=p.y;pose.vx=v.x;pose.vy=v.y;kx=f->kx;ky=f->ky;f->kx=f->ky=0;return true;}
 // Ships hand their projectiles to the zone.
 void Zone::zsFire(const std::string& sid,const std::vector<Shot>& list){for(Shot s:list){s.owner=sid;shots.push_back(s);}}
+// A ship's hatch asks for the nearest allowed loot by its hull: within LOOT_REACH (7) of the hull's outline (or 9 of
+// the hatch), past its grace, with no rock between it and the hull.
+J Zone::zsClaimLoot(const std::string& sid,V2 hp,const std::function<bool(const std::string&)>& allow){FleetShip* f=fleet.get(sid);if(!f||worldLoot.empty())return nullptr;
+ const V2 sp=vv(f->body->GetPosition());const ShipExt& e=f->ext;const double rl=sp.x+e.l,rt=sp.y+e.t,rr=sp.x+e.r,rb=sp.y+e.b,m=3;
+ auto nearHull=[&](V2 p){const double dx=std::max({rl-m-p.x,0.0,p.x-(rr+m)}),dy=std::max({rt-m-p.y,0.0,p.y-(rb+m)});return jsmath::hypot(dx,dy)<7;};
+ auto reachable=[&](const WorldLoot& i){const V2 p=vv(i.body->GetPosition()),q{clamp(p.x,rl,rr),clamp(p.y,rt,rb)};if((p-q).len()<.05)return true;bool blocked=false;
+  world->rayCast(p,q,[&](b2Fixture* fx,b2Vec2 pt,b2Vec2,float t){if(fx->GetBody()!=f->body&&fx->GetBody()->GetType()==b2_staticBody&&t>.02f&&(vv(pt)-p).len()>.45){blocked=true;return 0.f;}return -1.f;});return !blocked;};
+ WorldLoot* got=nullptr;size_t at=0;double best=INFINITY;for(size_t k=0;k<worldLoot.size();k++){WorldLoot& c=*worldLoot[k];if(!allow(c.type)||c.grace>0)continue;const V2 p=vv(c.body->GetPosition());if(!nearHull(p)&&(p-hp).len()>=9)continue;
+  const double d=(p-hp).len();if(d<best&&reachable(c)){best=d;got=&c;at=k;}}
+ if(!got)return nullptr;J out={{"type",got->type},{"count",got->count}};world->destroy(got->body);worldLoot.erase(worldLoot.begin()+at);return out;}
 // Loot thrown out of a ship (ejectors, hull leaks, broken tiles) joins the zone.
 void Zone::zsAddLoot(const std::string& type,double x,double y,int count,double vx,double vy,double grace){const auto& ty=data().types;if(std::find(ty.begin(),ty.end(),type)==ty.end()||!(count>0))return;
  WorldLoot& l=addWorldLoot(type,{x,y},count,{vx,vy});l.grace=grace;}

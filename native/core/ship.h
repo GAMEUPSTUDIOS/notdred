@@ -23,7 +23,7 @@ struct Tile{std::string type,id;double x=0,y=0;int rotation=0;b2Fixture* f=nullp
 // A hull attachment (thruster, turret, starter thruster/RC, ejector, turret controller): its side and first tile.
 struct Mount{std::string type,kind,side,ammoType="ammo";J burnKind;bool starterRC=false,hasThrust=false;double active=0;V2 thrustDirection;int at=0,rotation=0;double hp=100,fuelItems=0,explosiveItems=0,burnRemaining=0,ammo=0;J extra=J::object();
  // turret state while firing (combat.js): reload, a wave's delayed shot, a burst under way, recoil and aim for drawing
- double reload=0,waveIn=0,recoilUntil=0,aimAngle=0,burstLeft=0,burstTimer=0;bool waving=false,aimed=false;V2 waveAim,burstDir;};
+ double reload=0,waveIn=0,recoilUntil=0,aimAngle=0,burstLeft=0,burstTimer=0,cooldown=0,flash=0;bool waving=false,aimed=false;V2 waveAim,burstDir;};
 struct Keys{bool w=false,a=false,s=false,d=false,up=false,down=false,left=false,right=false,space=false,shift=false;
  static Keys from(const J& k);bool moveRight()const{return d||right;}bool moveLeft()const{return a||left;}bool upKey()const{return w||up;}bool downKey()const{return s||down;}};
 struct Crew{std::string id,name,rank="guest";b2Body* body=nullptr;Keys keys;bool climbing=false,piloting=false,jumpWas=false,grounded=false,noclip=false,admin=false,sandbox=false;
@@ -231,6 +231,8 @@ struct Ship{
  void hullEntryHit(V2 point);
  // turrets (combat.js: RC fire in waves, controllers and manned burst/auto turrets); rounds leave for the zone
  std::vector<Shot> shots;
+ // hatches draw zone loot in; ejectors throw stacks out (machinery.js)
+ void ejectCarried(Crew& c,Mount& m);void tickEjectors(double dt);void tickHatches(double dt);
  struct Aim{V2 at,dir;};
  bool turretAim(const Mount& m,V2 aim,Aim& out)const;
  std::vector<std::pair<Mount*,double>> waveOrder(std::vector<Mount*> list,V2 aim);

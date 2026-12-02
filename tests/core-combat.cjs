@@ -1,9 +1,9 @@
 'use strict';
-// C++ core, stage 7b-2: combat in a shared zone matches the JavaScript server — RC turrets fired from the helm in a
+// C++ core, stage 7b-2/3: combat in a shared zone matches the JavaScript server — RC turrets fired from the helm in a
 // wave, rounds flying under the zone's gravity, mining rock (damage, health shown, drops by the same dice, score),
 // a red bot hunting and firing volleys at a ship, two ships in PvP (shields, punch knockback, notices, score), and a
-// turret controller working burst turrets. Rooms run on a JavaScript ZoneBus and on the core (both builds); the zone's
-// dice are scripted the same on both sides.
+// turret controller working burst turrets, an ejector throwing stacks out and hatches drawing zone loot back in. Rooms run on a
+// JavaScript ZoneBus and on the core (both builds); the zone's dice are scripted the same on both sides.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..');process.chdir(root);
 const {createRoom}=require('../server/room.cjs'),{ZoneBus}=require('../server/zone-bus.cjs'),native=require('../server/core.cjs'),{loadCore}=require('../dist/core-wasm.js');
@@ -15,10 +15,13 @@ const scenarios=[
    ...Array.from({length:8},()=>[fire('A',108,-3),['tick',26]]).flat(),['tick',90]]],
  ['a red bot hunts a ship and fires volleys',[{id:'A',saved:ship('Alpha',60,{shipHP:400})}],[['arena',150,40],['zdice',Array(200).fill(.5)],['bot','red',95,-8],['ai'],['tick',400],['tick',400]]],
  ['PvP: rounds, shields, punch knockback, notices and score',[{id:'A',saved:ship('Alpha',40)},{id:'B',saved:ship('Bravo',75,{shipHP:500,mounts:[{type:'starter',side:'bottom',at:-6},{type:'starter',side:'bottom',at:6}]})}],
-   [['arena',150,40],['helm','A'],fire('A',75,0),['tick',40],fire('A',75,0),['tick',40],['load','A','punch'],fire('A',75,0),['tick',40],fire('A',75,0),['tick',60],fire('A',75,0),['tick',60]]],
+   [['arena',150,40],['zdice',Array(100).fill(.6)],['helm','A'],fire('A',75,0),['tick',40],fire('A',75,0),['tick',40],['load','A','punch'],fire('A',75,0),['tick',40],fire('A',75,0),['tick',60],fire('A',75,0),['tick',60]]],
  ['a turret controller works the burst turrets on its wall',[{id:'A',saved:ship('Alpha',60,{bounds:{l:-6,r:6,t:-4,b:6},helm:{x:1,y:5},mounts:[{type:'starter',side:'bottom',at:-6},{type:'starter',side:'bottom',at:6},{type:'turret',kind:'burst',side:'right',at:-3,ammo:32},{type:'turret',kind:'burst',side:'right',at:0,ammo:32},{type:'turret_controller',side:'right',at:3}]})}],
-   [['arena',150,40],['place','A',5,4.85],['cmd','A',{action:'interact'}],['held','A',{x:120,y:-4}],['tick',50],['held','A',null],['tick',30],['held','A',{x:110,y:6}],['tick',40],['held','A',null],['tick',30]]]];
-const jsShip=r=>JSON.parse(r.game.run(`(()=>{bindCrew('${r.id}-crew');const o=JSON.stringify({hp:shipHP,score:shipScore,pos:ship.getPosition(),vel:ship.getLinearVelocity(),mounts:mounts.map(m=>({type:m.type,at:m.at,ammo:m.ammo||0})),notices:currentCrew.notices||[],manning:manning||''});storeCrew();return o;})()`));
+   [['arena',150,40],['zdice',Array(100).fill(.6)],['place','A',5,4.85],['cmd','A',{action:'interact'}],['held','A',{x:120,y:-4}],['tick',50],['held','A',null],['tick',30],['held','A',{x:110,y:6}],['tick',40],['held','A',null],['tick',30]]],
+ ['an ejector throws a stack out; a hatch draws zone loot back in',[{id:'A',saved:ship('Alpha',60,{blocks:[{x:-1,y:-1},{x:0,y:-1},{x:1,y:-1}],terrain:[{type:'starter_hatch',x:-5,y:0},{type:'hatch',x:4,y:0,filterMode:'all'}],mounts:[{type:'starter',side:'bottom',at:-6},{type:'starter',side:'bottom',at:6},{type:'ejector',side:'top',at:-1}]})}],
+   [['arena',150,40],['zdice',Array(100).fill(.6)],['place','A',0,-2.15],['tick',20],['cmd','A',{action:'dev',op:'give',item:'iron',count:20}],['cmd','A',{action:'select',slot:1}],['cmd','A',{action:'edit',local:{x:0,y:-4}}],['tick',20],['tick',100],['tick',120],
+    ['cmd','A',{action:'dev',op:'give',item:'flux',count:6}],['cmd','A',{action:'select',slot:1}],['cmd','A',{action:'edit',local:{x:0,y:-4}}],['tick',200]]]];
+const jsShip=r=>JSON.parse(r.game.run(`(()=>{bindCrew('${r.id}-crew');const o=JSON.stringify({hp:shipHP,score:shipScore,pos:ship.getPosition(),vel:ship.getLinearVelocity(),mounts:mounts.map(m=>({type:m.type,at:m.at,ammo:m.ammo||0})),items:items.map(i=>({type:i.type,count:i.count})),hands:slots.map((t,i)=>t?t+stackCounts[i]:''),notices:currentCrew.notices||[],manning:manning||''});storeCrew();return o;})()`));
 const jsZone=sim=>JSON.parse(sim.run(`JSON.stringify({bots:bots.map(b=>[b.species,b.index,b.hp,b.body.getPosition().x,b.body.getPosition().y]),shots:shots.map(s=>[s.type,s.p.x,s.p.y,s.v.x,s.v.y,s.life,s.owner]),enemyShots:enemyShots.map(s=>[s.type,s.p.x,s.p.y,s.life]),rocks:rocks.size,
  mined:zoneData[zone].mined,rockHp:[...hurtRocks].filter(k=>rocks.get(k)).map(k=>[k,rocks.get(k).hp]),loot:worldLoot.map(i=>({type:i.type,count:i.count,x:i.body.getPosition().x,y:i.body.getPosition().y}))})`));
 const sum=l=>{const m={};for(const i of l)m[i.type]=(m[i.type]||0)+i.count;return m;};
@@ -54,10 +57,10 @@ const sum=l=>{const m={};for(const i of l)m[i.type]=(m[i.type]||0)+i.count;retur
     const loot=c.core.call({op:'bus.loot',bus:c.bus}).zones.sparrow||[];assert.deepEqual(sum(loot),sum(zw.loot),where+': zone loot');
     for(const r of rooms){const want=jsShip(r),ex=c.core.call({op:'ship.exterior',ship:c.ids[r.id]}),cb=c.core.call({op:'ship.combat',ship:c.ids[r.id]}),s=c.core.call({op:'ship.state',ship:c.ids[r.id]});
      assert.ok(Math.abs(cb.shipHP-want.hp)<1e-6,`${where}: ${r.id} shields ${cb.shipHP}, JavaScript ${want.hp}`);assert.equal(cb.score,want.score,`${where}: ${r.id} score`);
-     assert.deepEqual(s.mounts.map(m=>({type:m.type,at:m.at,ammo:m.ammo})),want.mounts,`${where}: ${r.id} turrets`);assert.deepEqual(s.crew[r.id+'-crew'].notices,want.notices,`${where}: ${r.id} notices`);
+     assert.deepEqual(s.mounts.map(m=>({type:m.type,at:m.at,ammo:m.ammo})),want.mounts,`${where}: ${r.id} turrets`);assert.deepEqual(s.crew[r.id+'-crew'].notices,want.notices,`${where}: ${r.id} notices`);assert.deepEqual(sum(s.items),sum(want.items),`${where}: ${r.id} cargo aboard`);assert.deepEqual(s.crew[r.id+'-crew'].stacks.map(x=>x?x.type+x.count:''),want.hands,`${where}: ${r.id} hands`);
      if(!chaos){const d=Math.hypot(ex.x-want.pos.x,ex.y-want.pos.y);worst=Math.max(worst,d);assert.ok(d<.01,`${where}: ${r.id} at (${ex.x}, ${ex.y}), JavaScript (${want.pos.x}, ${want.pos.y})`);}}
     checks++;}}
   if(process.env.SHOW){const zw=jsZone(bus.sims.get('sparrow'));console.log(label,'| rocks',zw.rocks,'mined',zw.mined.length,'bots',JSON.stringify(zw.bots.map(b=>b.slice(0,3))),'loot',JSON.stringify(sum(zw.loot)),'|',rooms.map(r=>{const w=jsShip(r);return r.id+' hp '+w.hp+' score '+w.score+' '+w.notices.slice(-2).join(' / ');}).join(' || '));}
   for(const r of rooms)r.game.dispose?.();for(const c of cores){c.core.call({op:'bus.dispose',bus:c.bus});for(const s of Object.values(c.ids))c.core.call({op:'ship.dispose',ship:s});}}
- console.log(`PASS: C++ core stage 7b-2 — turrets, rounds, mining, bots and PvP match the JavaScript server in both builds (${scenarios.length} scenarios, ${checks} comparisons, worst ${(worst*1000).toFixed(2)} mm).`);process.exit(0);
+ console.log(`PASS: C++ core stage 7b-2 — turrets, rounds, mining, bots, PvP, ejectors and hatches match the JavaScript server in both builds (${scenarios.length} scenarios, ${checks} comparisons, worst ${(worst*1000).toFixed(2)} mm).`);process.exit(0);
 })().catch(e=>{console.error(e.message||e);process.exit(1);});

@@ -103,6 +103,7 @@ struct Zone{
  void mergeTouchingLoot();int mergePass=0;
  std::vector<Shot> shots;
  void zsFire(const std::string& id,const std::vector<Shot>& list);
+ J zsClaimLoot(const std::string& id,V2 hp,const std::function<bool(const std::string&)>& allow);
  void zsAddLoot(const std::string& type,double x,double y,int count,double vx,double vy,double grace=2);
  // ---- combat (combat.js, the zone's side; server/zone-runtime.js)
  ZoneHost host;std::unordered_map<b2Body*,BodyTag> tags;OMap<std::string,bool> hurtRocks;   // rock that has taken damage (snapshots show its health)

@@ -202,7 +202,7 @@ void Ship::edit(Crew& c){auto cell=cursorCell(c);V2 cv{(double)cell.first,(doubl
   if(n<=0){toast("Turret is full ("+std::to_string(cap)+"/"+std::to_string(cap)+").");return;}m.ammoType=type;m.ammo=m.ammo+n;takeItem(c,type,n);int left=carried(c,type);
   toast(turretDef(m.starterRC,m.kind).at("name").get<std::string>()+" loaded: "+std::to_string((int)m.ammo)+"/"+std::to_string(cap)+(left?" · "+std::to_string(left)+" left in hand":""));return;}
  if(c.tool=="pusher"){pushAt(c,localMouse(c),1.0/60);return;}if(c.tool=="shredder"||c.tool=="shredder_gold"){shredAt(c,localMouse(c));return;}if(c.tool=="repair"){repairAt(c,cell);return;}if(c.tool=="booster"){useBooster(c);return;}
- if(clicked&&clicked->type=="ejector"&&c.tool!="walk"&&c.tool!="remove")return; // TODO stage 5b: ejectCarried
+ if(clicked&&clicked->type=="ejector"&&c.tool!="walk"&&c.tool!="remove"){ejectCarried(c,mounts[clicked-mounts.data()]);return;}
  if(useBox(c,localMouse(c)))return;if(pickupAt(c,localMouse(c)))return;
  {bool onHelm=false;for(auto [hx,hy]:helmCells())if(hx==cell.first&&hy==cell.second)onHelm=true;if(onHelm&&c.tool!="helm"){takeHelm(c);return;}}
  const Tile* target=terrainAt(cell.first,cell.second);

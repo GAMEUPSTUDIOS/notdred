@@ -120,7 +120,7 @@ void Ship::tickReturn(double dt){if(!combatHere()){criticalFor=0;return;}if(ship
 void Ship::tickZone(double dt){portalCooldown=std::max(0.0,portalCooldown-dt);fireCooldown=std::max(0.0,fireCooldown-dt);tickTurrets(dt);
  // rounds leave for the zone the tick they are fired
  if(!shots.empty()){if(outside&&outside->fleet.has(roomId))outside->zsFire(roomId,shots);shots.clear();}
- /* TODO stage 7b: tickHatches */tickMissions(dt);}
+ tickHatches(dt);tickMissions(dt);}
 void Ship::tickMissions(double dt){renameIn=std::max(0.0,renameIn-dt);tickReturn(dt);const J& def=zoneDefHere();
  const bool missionZone=val(def,"mission",false)||(def.contains("mission")&&def["mission"].is_object());if(mission&&missionZone&&mission->active!=zone)missionSendHome();}
 // A ship spawning on the server: in a Freeport at a random free spot (never docked), or towed to its home Freeport.

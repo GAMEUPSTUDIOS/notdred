@@ -42,8 +42,8 @@ both core builds, and compares results: exactly for rules, within stated toleran
 | 7a | the outside: piloting (thrusters, starter gimbals, braking), mass and drag, Freeport arrivals and docking; the zone fleet (zone-runtime: hull boxes, forces, poses) and the bus's tick (zone-bus step: exteriors, worlds, spawn clearance, poses) | tests/core-exterior.cjs | done (poses identical to the 0.01 mm) |
 | 7b-1 | the ship's side of combat: shields (regeneration, boosters), critical hits walking to the first tile, tiles breaking off as zone loot, the hull shrinking, cargo knocked about or blown out, piercing rounds; the tow home, portals, dev travel, spawning in a Freeport | tests/core-damage.cjs | done (exact; positions after loot heaps burst are chaotic) |
 | 7b-2 | turrets (RC fire in waves, controllers, manned burst/auto turrets), rounds in the zone (gravity, flak, ricochets, mining, boulders, bots, PvP with critical hulls), bots (spawning, hunting, volleys, rammers, seekers), bot rounds | tests/core-combat.cjs | done (positions identical; zone dice scripted) |
-| 7b-3 | hatches and ejectors (zone loot claimed and launched), zone snapshots, dev ops in the zone, regeneration | | next |
-| 8 | room orchestration (crew, ranks, commands), save codec (same format), snapshots (same wire format) | | |
+| 7b-3 | ejectors (stacks thrown into the zone) and hatches (zone loot drawn back in) | tests/core-combat.cjs | done |
+| 8 | room orchestration: crew joining and leaving, ranks, every command, durable state and the save codec, snapshots and deltas (same wire format), the zone bus's schedule (missions, regeneration, wars, events), zone snapshots and dev ops | | next |
 | 9 | server on the core (all server tests pass), page prediction on the WebAssembly core | | |
 
 ## Where physics can't match bit for bit

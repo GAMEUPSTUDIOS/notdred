@@ -278,7 +278,7 @@ void Ship::clampToLadder(Crew& c){if(!c.climbing)return;double lo=1e18,hi=-1e18;
  if(!any)return;V2 p=vv(c.body->GetPosition());double y=clamp(p.y,lo-1.13,hi+.4);if(y!=p.y){setTransform(c.body,{c.ladderX,y});setVel(c.body,{0,0});}}
 // One tick (game.js step + room-runtime serverCrewStep/serverCrewAfterStep), the parts ported so far.
 void Ship::tick(double dt){clock+=dt;
- syncMachines();mergeTouchingCargo();tickHullLeaks();tickZone(dt);/* TODO stage 7: tickEjectors */tickRecyclers(dt);tickTrashDecay(dt);updateShipMass();tickShields(dt);tickFabricators(dt);tickPushers(dt);tickLoaders(dt);
+ syncMachines();mergeTouchingCargo();tickHullLeaks();tickZone(dt);tickEjectors(dt);tickRecyclers(dt);tickTrashDecay(dt);updateShipMass();tickShields(dt);tickFabricators(dt);tickPushers(dt);tickLoaders(dt);
  for(auto& e:effects)e["life"]=e["life"].get<double>()-dt;{J kept=J::array();for(auto& e:effects)if(e["life"].get<double>()>0)kept.push_back(e);effects=kept;}
  undockCooldown=std::max(0.0,undockCooldown-dt);for(auto& m:mounts)m.active=0;
  for(auto& [id,c]:crew){actor=&c;c.inputAge+=dt;if(c.inputAge>.5){c.keys=Keys();c.pusherHeld=false;}c.ladderCooldown=std::max(0.0,c.ladderCooldown-dt);

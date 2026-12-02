@@ -188,5 +188,26 @@ void Ship::repairAt(Crew& c,std::pair<int,int> cell){const std::string k=key(cel
 const Tile* Ship::nearComms(V2 p)const{const double range=data().raw.at("COMMS_RANGE");for(auto& [k,t]:terrain)if(t.type=="comms"&&dist(p,{t.x,t.y+.5})<range)return &t;return nullptr;}
 bool Ship::commsCheck(const std::string& id){Crew* c=crew.get(id);if(!c)return false;const Tile* t=!c->piloting?nearComms(pos(*c)):nullptr;if(t)const_cast<Tile*>(t)->extra["sent"]=clock+3;return t!=nullptr;}
 // The outside (ejectors launching cargo into the zone) arrives with the exterior.
-bool Ship::launchCargo(Mount& m,const std::string& type,int count){(void)m;(void)type;(void)count;return false;} // TODO stage 7
+// An ejector throws a stack out of its wall into the zone (not when rock or a dock sits on its outlet).
+bool Ship::launchCargo(Mount& m,const std::string& type,int count){if(m.type!="ejector"||m.side.empty())return false;const V2 in=inward(m),dir{-in.x,-in.y},q=mountPoint(m);const V2 lp{q.x+dir.x*3.2,q.y+dir.y*3.2},p{lp.x+shipPos.x,lp.y+shipPos.y};
+ bool blocked=false;if(Zone* z=outside&&outside->fleet.has(roomId)?outside:nullptr)z->world->queryAABB({p.x-2,p.y-2},{p.x+2,p.y+2},[&](b2Fixture* f){const BodyTag tg=z->tagOf(f->GetBody());if(tg.kind!=BodyTag::ghost&&!f->IsSensor()&&f->GetBody()->GetType()==b2_staticBody)blocked=true;return true;});
+ if(blocked){toast("Ejector outlet blocked. Move the ship.");return false;}const V2 v=shipVel;addWorldLoot(type,p,count,{v.x+dir.x*12,v.y+dir.y*12});m.flash=clock+.2;m.cooldown=.4;return true;}
+void Ship::ejectCarried(Crew& c,Mount& m){const V2 mp=mountPoint(m);if((vv(c.body->GetPosition())-mp).len()>5||buildBlocked(c,mp,nullptr)){toast("Move closer with a clear path to the ejector.");return;}
+ const std::string type=c.slots[c.selected];const int count=c.counts[c.selected];if(type.empty()||!count){toast("Hold an item stack and click the ejector.");return;}
+ if(launchCargo(m,type,count)){takeItem(c,type,count);toast("Ejected "+std::to_string(count)+" "+nameOf(type)+".");}}
+void Ship::tickEjectors(double dt){for(auto& m:mounts)if(m.type=="ejector")m.cooldown=std::max(0.0,m.cooldown-dt);}
+// Hatches draw in the nearest allowed zone loot by the hull (from the shared zone), one stack at a time.
+static V2 hatchOutput(const Tile& t){const double a=t.rotation*M_PI/2;return {t.x-jsmath::sin(a)*.95,t.y+jsmath::cos(a)*.95};}
+void Ship::tickHatches(double dt){std::vector<Tile*> hatches;for(const Tile* t:terrainOfType("hatch"))hatches.push_back(const_cast<Tile*>(t));for(const Tile* t:terrainOfType("starter_hatch"))hatches.push_back(const_cast<Tile*>(t));
+ Crew* bc=boundCrew();b2Body* player=bc?bc->body:spare;
+ for(Tile* tp:hatches){Tile& t=*tp;const double timer=std::max(0.0,val(t.extra,"outputTimer",0.0)-dt);t.extra["outputTimer"]=timer;if(timer>0||val(t.extra,"filterMode","")=="off")continue;
+  auto spotFor=[&](const std::string& type,int count,Item** merge,V2& at)->bool{const double a=t.rotation*M_PI/2;const V2 n{-jsmath::sin(a),jsmath::cos(a)},q0=hatchOutput(t);*merge=nullptr;
+   for(auto& i:items)if(i->type==type&&i->count+count<=stackLimit(type)&&(vv(i->body->GetPosition())-q0).len()<.6){*merge=i.get();return true;}
+   for(int k:{0,1,2}){const V2 q{q0.x+n.x*k,q0.y+n.y*k};if(q.x<bounds.l+.85||q.x>bounds.r-.85||q.y<bounds.t+.85||q.y>bounds.b-.85)break;bool clear=true;
+    inside->queryAABB({q.x-.34,q.y-.34},{q.x+.34,q.y+.34},[&](b2Fixture* f){if(!f->IsSensor()&&f->GetBody()!=player){clear=false;return false;}return true;});if(clear){at=q;return true;}}return false;};
+  J cargo;if(t.extra.contains("cargo")&&t.extra["cargo"].is_array()){J& q=t.extra["cargo"];for(size_t i=0;i<q.size();i++)if(q[i].is_object()&&hatchAllows(t,val(q[i],"type",""))){cargo=q[i];q.erase(q.begin()+i);break;}}
+  if(cargo.is_null()){Item* m;V2 at;if(!spotFor("",0,&m,at))continue;if(!(outside&&outside->fleet.has(roomId)))continue;
+   cargo=outside->zsClaimLoot(roomId,{t.x+shipPos.x,t.y+shipPos.y},[&](const std::string& type){return hatchAllows(t,type);});if(cargo.is_null())continue;}
+  Item* merge;V2 at;if(!spotFor(val(cargo,"type",""),val(cargo,"count",1),&merge,at)){if(!t.extra.contains("cargo")||!t.extra["cargo"].is_array())t.extra["cargo"]=J::array();t.extra["cargo"].insert(t.extra["cargo"].begin(),cargo);t.extra["outputTimer"]=.4;continue;}
+  if(merge){merge->count+=val(cargo,"count",1);merge->body->SetAwake(true);}else spawnItem(val(cargo,"type",""),at,{0,0},val(cargo,"count",1));t.extra["outputTimer"]=.4;}}
 }
