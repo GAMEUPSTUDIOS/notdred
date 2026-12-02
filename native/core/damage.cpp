@@ -127,3 +127,15 @@ void Ship::tickBooster(double dt){if(!(boosterLeft>0))return;boosterLeft=std::ma
 void Ship::tickShields(double dt){tickBooster(dt);const double max=maxHP();if(shipHP>max)shipHP=max;if(shipHP>=max)return;const J& S=D("SHIELDS");const bool safe=val(zoneDefHere(),"kind","")=="safe";
  if(!safe&&clock-lastShieldHit<S["regenDelay"].get<double>())return;shipHP=std::min(max,shipHP+S["regenPerSecond"].get<double>()*(safe?S["safeZoneMultiplier"].get<double>():1)*dt);}
 }
+namespace nd {
+// A zone round meets this hull. Shields up: they take it. Critical: the round goes in ({pierce:true}) and the zone moves
+// it on through the ship, asking zonePierce each step what it runs into.
+J Ship::zoneDamage(double amount,V2 lp,const V2* dir){if(shipHP<=0&&dir&&amount>0){hullEntryHit(lp);return {{"pierce",true}};}V2 ex;if(damageShip(amount,lp,dir,&ex))return {{"x",ex.x},{"y",ex.y}};return nullptr;}
+// Another ship's round (or our own): knocks (punch and yank), damage, and a notice now and then.
+J Ship::pvpHit(double amount,V2 lp,V2 dir,const std::string& ammo,const std::string& shooter){if(!combatHere()||!(amount>0))return nullptr;if(docked.on)releaseDock();const J& A=data().ammo;
+ const double imp=A.contains(ammo)?val(A[ammo],"impulse",0.0):0;if(imp){const double m=shipStatic?0:shipMass;shipImpulses.push_back({dir.x*m*5*imp,dir.y*m*5*imp,0,0});noteKick(dir.x*5*imp,dir.y*5*imp);}
+ const bool okDir=std::isfinite(dir.x)&&std::isfinite(dir.y);J out=J::object();const double before=shipHP;
+ if(shipHP<=0&&okDir){hullEntryHit(lp);out["pierce"]=true;}else damageShip(amount,lp,okDir?&dir:nullptr,nullptr);
+ out["dealt"]=before>0?std::min(before,amount):amount;out["critical"]=before>0&&shipHP<=0;
+ if(clock-lastHitNotice>4){lastHitNotice=clock;toastAll(!shooter.empty()?"Under fire from "+shooter+"!":"Hit by your own shot!");}return out;}
+}

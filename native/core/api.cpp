@@ -60,7 +60,8 @@ static J shipOp(const std::string& op,const J& q){
   if(fn=="returnToFreeport")return {{"result",s.returnToFreeport(str(arg(0)))}};
   if(fn=="spawnInFreeport")return {{"result",s.spawnInFreeport()}};
   if(fn=="placeShip"){s.shipPos=pt(0);s.shipVel={0,0};s.zonePlaced=true;return {{"result",nullptr}};}
-  if(fn=="dice")return {{"result",nullptr}};   // just set the dice (for the next tick)
+  if(fn=="dice")return {{"result",nullptr}};
+  if(fn=="ammoType"){for(auto& m:s.mounts)if(m.type=="turret")m.ammoType=str(arg(0));return {{"result",nullptr}};}   // just set the dice (for the next tick)
   if(fn=="set"){const std::string k=str(arg(0));if(k=="shipHP")s.shipHP=n(1);else if(k=="criticalFor")s.criticalFor=n(1);else if(k=="lastShieldHit")s.lastShieldHit=n(1);else fail("unknown field "+k);return {{"result",nullptr}};}
   fail("unknown ship call "+fn);}
  if(op=="ship.combat")return {{"shipHP",s.shipHP},{"maxHP",s.maxHP()},{"criticalFor",s.criticalFor},{"score",s.shipScore},{"boosterLeft",s.boosterLeft},{"boosterTotal",s.boosterTotal},{"lastShieldHit",s.lastShieldHit},{"zone",s.zone},{"name",s.shipName},{"used",s.diceAt}};
@@ -110,6 +111,18 @@ static J busOp(const std::string& op,const J& q){
   for(int i=0;i<n;i++){for(auto& r:B.rooms)r.game->tick(dt);B.bus->step(B.rooms,dt);
    if(tr){J t=J::object();for(auto& r:B.rooms)t[r.id]=r.game->exterior(true);trace.push_back(t);}}
   return {{"trace",trace}};}
+ // a zone's world, for the tests (what the JavaScript tests reached into the zone sim for)
+ if(op=="bus.zone"){Zone& z=B.bus->sim(str(field(q,"zone")));const std::string fn=str(field(q,"fn"));const J a=field(q,"args",J::array());auto n=[&](size_t i){return i<a.size()&&a[i].is_number()?a[i].get<double>():0.0;};
+  if(q.contains("dice")&&q["dice"].is_array()){z.dice.clear();z.diceAt=0;for(auto& d:q["dice"])if(d.is_number())z.dice.push_back(d.get<double>());}
+  if(fn=="clearBots"){for(auto& b:z.bots){z.tags.erase(b->body);z.world->destroy(b->body);}z.bots.clear();z.enemyShots.clear();z.st["bots"]=J::object();return {{"ok",true}};}
+  if(fn=="clearArena"){const double w=n(0),h=n(1);for(auto& b:z.bots){z.tags.erase(b->body);z.world->destroy(b->body);}z.bots.clear();z.enemyShots.clear();z.shots.clear();z.st["bots"]=J::object();z.botsPaused=true;
+   for(auto& b:z.boulders){z.tags.erase(b.body);z.world->destroy(b.body);}z.boulders.clear();std::vector<std::string> gone;for(auto& [k,r]:z.rocks)if(std::fabs(r.x)<w&&std::fabs(r.y)<h)gone.push_back(k);for(auto& k:gone)z.removeRock(k,false);z.rebuildDirtyRockChunks();return {{"ok",true}};}
+  if(fn=="spawnBotAt"){/* the zone's dev helper: a new bot of that species, at that spot if it is clear */J& list=z.st["bots"][str(a[0])];if(!list.is_array())list=J::array();const int i=(int)list.size();list.push_back({{"dead",false}});const J at={{"x",n(1)},{"y",n(2)}};Bot* b=z.spawnBot(str(a[0]),&at,i);return {{"index",b?b->index:-1}};}
+  if(fn=="pause"){z.botsPaused=!z.botsPaused;return {{"paused",z.botsPaused}};}
+  if(fn=="state"){J bots=J::array();for(auto& b:z.bots){const V2 p=vv(b->body->GetPosition());bots.push_back({b->species,b->index,b->hp,p.x,p.y});}J shots=J::array();for(auto& s:z.shots)shots.push_back({s.type,s.p.x,s.p.y,s.v.x,s.v.y,s.life,s.owner});
+   J es=J::array();for(auto& s:z.enemyShots)es.push_back({s.type,s.p.x,s.p.y,s.life});J mined=J::array();if(ZoneRecord* r=B.bus->zone(z.id))for(auto& m:r->mined)mined.push_back(m);
+   J hp=J::array();for(auto& [k,v]:z.hurtRocks)if(Rock* r=z.rocks.get(k))hp.push_back({k,r->hp});return {{"bots",bots},{"shots",shots},{"enemyShots",es},{"rocks",z.rocks.size()},{"mined",mined},{"rockHp",hp},{"used",z.diceAt}};}
+  fail("unknown zone fn "+fn);}
  if(op=="bus.loot"){J out=J::object();for(auto& [zid,s]:B.bus->sims){J l=J::array();for(auto& i:s->worldLoot){const V2 p=vv(i->body->GetPosition()),v=vv(i->body->GetLinearVelocity());l.push_back({{"type",i->type},{"count",i->count},{"x",p.x},{"y",p.y},{"vx",v.x},{"vy",v.y},{"grace",i->grace}});}out[zid]=l;}return {{"zones",out}};}
  if(op=="bus.fleet"){J out=J::object();for(auto& [zid,s]:B.bus->sims){J f=J::object();for(auto& [sid,x]:s->fleet){const V2 p=vv(x.body->GetPosition()),v=vv(x.body->GetLinearVelocity());
     f[sid]={{"x",p.x},{"y",p.y},{"vx",v.x},{"vy",v.y},{"mass",x.mass},{"docked",x.docked},{"static",x.body->GetType()==b2_staticBody},{"ext",{{"l",x.ext.l},{"r",x.ext.r},{"t",x.ext.t},{"b",x.ext.b}}}};}out[zid]=f;}return {{"zones",out}};}

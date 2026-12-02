@@ -47,7 +47,7 @@ const sum=l=>{const m={};for(const i of l)m[i.type]=(m[i.type]||0)+i.count;retur
   const tickAll=n=>{for(let i=0;i<n;i++){r.game.run('for(const m of crew.values())m.inputAt=Date.now()');r.game.tick(1/60);bus.step(rooms,1/60);}for(const c of cores){for(let i=0;i<n;i++){c.core.call({op:'ship.command',ship:c.ship,uid:'a',msg:{action:'input',keys:{}}});c.core.call({op:'bus.run',bus:c.bus,n:1});}}};
   // bots arrive with the zone simulation (stage 7b, zone side): none here yet
   const noBots=()=>{for(const sim of bus.sims.values())sim.run('for(const b of [...bots])world.destroyBody(b.body);bots=[];enemyShots=[];if(zoneData[zone])zoneData[zone].bots={};');};
-  tickAll(1);noBots();let n=0,chaos=false;
+  tickAll(1);noBots();for(const c of cores)for(const z of ['sparrow','finch'])c.core.call({op:'bus.zone',bus:c.bus,zone:z,fn:'clearBots'});let n=0,chaos=false;
   for(const st of steps){n++;let jsResult,coreResults=[];
    if(st[0]==='tick'){if([...bus.sims.values()].some(sim=>sim.run('worldLoot.length')))chaos=true;for(let i=0;i<st[1];i++){tickAll(1);noBots();}}
    else if(st[0]==='dice'){r.game.run(st[1].length?`{const d=${JSON.stringify(st[1])},R=Math.__real??=Math.random;Math.random=()=>d.length?d.shift():R();}`:`if(Math.__real)Math.random=Math.__real;`);for(const c of cores)c.core.call({op:'ship.call',ship:c.ship,fn:'dice',args:[],dice:st[1]});}

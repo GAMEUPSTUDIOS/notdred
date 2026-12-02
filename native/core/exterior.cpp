@@ -117,7 +117,10 @@ void Ship::missionSendHome(){const std::string was=val(zoneDefHere(),"name","");
 // leaving the combat zone clears it.
 void Ship::tickReturn(double dt){if(!combatHere()){criticalFor=0;return;}if(shipHP<=0||criticalFor>0){criticalFor+=dt;if(criticalFor>=data().raw.at("RETURN_SECONDS").get<double>())returnToFreeport("critical");}}
 // combat.js tickZone, as a room on the server runs it (bots, zone loot and rounds live in the zone).
-void Ship::tickZone(double dt){portalCooldown=std::max(0.0,portalCooldown-dt);fireCooldown=std::max(0.0,fireCooldown-dt);/* TODO stage 7b: tickTurrets, shots to the zone, tickHatches */tickMissions(dt);}
+void Ship::tickZone(double dt){portalCooldown=std::max(0.0,portalCooldown-dt);fireCooldown=std::max(0.0,fireCooldown-dt);tickTurrets(dt);
+ // rounds leave for the zone the tick they are fired
+ if(!shots.empty()){if(outside&&outside->fleet.has(roomId))outside->zsFire(roomId,shots);shots.clear();}
+ /* TODO stage 7b: tickHatches */tickMissions(dt);}
 void Ship::tickMissions(double dt){renameIn=std::max(0.0,renameIn-dt);tickReturn(dt);const J& def=zoneDefHere();
  const bool missionZone=val(def,"mission",false)||(def.contains("mission")&&def["mission"].is_object());if(mission&&missionZone&&mission->active!=zone)missionSendHome();}
 // A ship spawning on the server: in a Freeport at a random free spot (never docked), or towed to its home Freeport.

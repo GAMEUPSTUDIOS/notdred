@@ -19,6 +19,8 @@ struct Bus{
  Zone* simOf(const std::string& roomId);
  std::vector<OtherShip> occupiedByShips(const Room& self,const std::string& zone);
  void hook(Room& r);        // what hooksFor gives a room: the other ships, and its zone's world
+ Room* roomById(const std::string& id);
+ void wire(Zone& s);
  void step(std::vector<Room>& rooms,double dt);
 };
 }

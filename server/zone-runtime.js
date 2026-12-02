@@ -112,7 +112,9 @@ help=function(){return 'zbots() count by species · killAll(species?) · spawnBo
  'loot(type, x, y, n=16) · log(...) · after/every(sec, fn) · cancel(id?) · devTick=dt=>… · devDraw=[…] · globals: world, rocks, boulders, worldLoot, shots, enemyShots, fleet';};
 function zbots(){const out={};for(const b of allBots())out[b.species]=(out[b.species]||0)+1;return out;}
 killAll=function(sp){let n=0;for(const b of [...allBots()])if(!sp||b.species===sp){damageBot(1e9,b.species,b.index);n++;}return n+' destroyed';};
-spawnBotAt=function(sp,x,y){const list=(zoneData[zone].bots??={})[sp]??=[];const i=list.length;list[i]={dead:false};const b=spawnBot(sp,V(+x,+y),i);return b?'spawned '+sp+' #'+i:'could not spawn';};
+/* the dev helper (species, x, y) shares its name with the rule waking seekers (species, point, index), which it used to
+ replace (a seeker never woke: the rule got the helper's text back) */const spawnBotAtRule=spawnBotAt;
+spawnBotAt=function(sp,x,y){if(x&&typeof x==='object')return spawnBotAtRule(sp,x,y);const list=(zoneData[zone].bots??={})[sp]??=[];const i=list.length;list[i]={dead:false};const b=spawnBot(sp,V(+x,+y),i);return b?'spawned '+sp+' #'+i:'could not spawn';};
 ships=function(){return [...fleet.values()].map(f=>({id:f.id,name:f.name,x:+f.body.getPosition().x.toFixed(1),y:+f.body.getPosition().y.toFixed(1),size:f.size}));};
 pause=function(){botsPaused=!botsPaused;return botsPaused?'bots paused':'bots running';};
 loot=function(type,x,y,n=16){addWorldLoot(type,V(+x,+y),n,V(0,0));return worldLoot.length+' loot';};

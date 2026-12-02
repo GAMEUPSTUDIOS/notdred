@@ -191,11 +191,11 @@ void Ship::ejectTurretAmmo(Crew& c,Mount& m){V2 p=mountPoint(m);if(c.piloting||d
  if(!found){toast("Clear the turret’s interior outlet before ejecting ammo.");return;}const int count=(int)m.ammo;spawnItem(m.ammoType.empty()?"ammo":m.ammoType,out,{n.x*.5,n.y*.5},count);m.ammo=0;toast("Ejected "+std::to_string(count)+" ammo.");}
 // ---- The click (game.js edit) ------------------------------------------------------------------------------------------
 void Ship::edit(Crew& c){auto cell=cursorCell(c);V2 cv{(double)cell.first,(double)cell.second};
- if(c.piloting){bool onHelm=false;for(auto [hx,hy]:helmCells())if(hx==cell.first&&hy==cell.second)onHelm=true;if(onHelm){recover(c);return;}return; /* TODO stage 7: fireRC */}
- if(!c.manning.empty()){const Mount* mm=mountHit(cv);if(mm&&mm->type=="turret_controller"){toggleController(c);return;}return; /* TODO stage 7: controllerFire / manned turret */}
+ if(c.piloting){bool onHelm=false;for(auto [hx,hy]:helmCells())if(hx==cell.first&&hy==cell.second)onHelm=true;if(onHelm){recover(c);return;}fireRC(c);return;}
+ if(!c.manning.empty()){const Mount* mm=mountHit(cv);if(mm&&(mm->type=="turret_controller"||mannedTurret(c.manning)==mm)){toggleController(c);return;}controllerFire(c);return;}
  const Mount* clicked=mountHit(cv);
  if(clicked&&clicked->type=="turret_controller"&&c.tool!="helm"&&!c.keys.shift){if(dist(pos(c),mountPoint(*clicked))>3){toast("Move closer to the turret controller.");return;}if(toggleController(c))return;}
- if(clicked&&clicked->type=="turret"&&(clicked->kind=="burst"||clicked->kind=="auto")&&!c.keys.shift&&(c.tool=="empty"||c.tool=="walk"))return; // TODO stage 7: manTurret
+ if(clicked&&clicked->type=="turret"&&(clicked->kind=="burst"||clicked->kind=="auto")&&!c.keys.shift&&(c.tool=="empty"||c.tool=="walk")&&manTurret(c,mounts[clicked-mounts.data()]))return;
  if(clicked&&clicked->type=="turret"&&(c.keys.shift||c.tool=="empty")){ejectTurretAmmo(c,mounts[clicked-mounts.data()]);return;}
  if(isAmmo(c.tool)&&clicked&&clicked->type=="turret"){Mount& m=mounts[clicked-mounts.data()];if(dist(pos(c),mountPoint(m))>8){toast("Move closer to load the RC.");return;}const std::string type=c.tool;
   if(m.ammo&&(m.ammoType.empty()?"ammo":m.ammoType)!=type){toast("Eject the existing ammo first.");return;}const int cap=turretCapacity(m.starterRC,m.kind),n=std::min(carried(c,type),cap-(int)m.ammo);

@@ -11,7 +11,19 @@ ZoneRecord Bus::fresh(const std::string& id,double seed){ZoneRecord z;z.id=id;z.
  const ZoneGrid g=generateZone(seed,def["gen"]);for(auto v:g.solid)z.total+=v;return z;}
 ZoneRecord* Bus::zone(const std::string& id){const J& def=zoneDef(id);if(!data().zones.contains(id)||!def.contains("gen"))return nullptr;ZoneRecord* z=zones.get(id);if(!z)z=&zones.set(id,fresh(id,0));return z;}
 Zone& Bus::sim(const std::string& id){if(auto* s=sims.get(id))return **s;ZoneRecord* z=zone(id);J mined=J::array();if(z)for(auto& m:z->mined)mined.push_back(m);
- return *sims.set(id,std::make_unique<Zone>(id,z?z->seed:0,mined,J::object(),&mission));}
+ Zone& s=*sims.set(id,std::make_unique<Zone>(id,z?z->seed:0,mined,J::object(),&mission,false));wire(s);s.setupDungeonActors();return s;}
+// The sim's hooks (zone-bus.cjs sim()): damage, PvP, piercing rounds, score, notices and mined rock reach the ships.
+Room* Bus::roomById(const std::string& id){for(auto& r:lastRooms)if(r.id==id)return &r;return nullptr;}
+void Bus::wire(Zone& s){const std::string id=s.id;
+ s.host.damage=[this](const std::string& sid,double amount,V2 lp,const V2* dir,const std::string&)->J{Room* r=roomById(sid);if(!r||!r->game)return nullptr;return r->game->zoneDamage(amount,lp,dir);};
+ s.host.pvpHit=[this,id](const std::string& target,double amount,V2 lp,V2 dir,const std::string& ammo,const std::string& shooter)->J{const bool self=target==shooter;const J& def=zoneDef(id);
+  if(!self&&!(def.contains("pvp")&&def["pvp"].is_object()))return nullptr;Room* r=roomById(target);Room* from=roomById(shooter);if(!r||!r->game)return nullptr;
+  double most=0;for(auto& [k,a]:data().ammo.items())most=std::max(most,val(a,"damage",0.0));amount=std::min(std::isnan(amount)?0:amount,most);if(!(amount>0))return nullptr;
+  return r->game->pvpHit(amount,lp,dir,ammo,self?"":from?from->name:"another ship");};
+ s.host.pierce=[this](const std::string& sid,double amount,V2 a,V2 b)->J{Room* r=roomById(sid);if(!r||!r->game)return {{"exit",true}};return r->game->pierceShip(amount,a,b);};
+ s.host.score=[this](const std::string& sid,double n){if(Room* r=roomById(sid))if(r->game)r->game->addScore(n);};
+ s.host.toast=[this,id](const std::string& m){Zone* z=sims.has(id)?sims.get(id)->get():nullptr;if(!z)return;for(auto& r:lastRooms)if(z->fleet.has(r.id)&&r.game)r.game->toastAll(m);};
+ s.host.mined=[this,id](const std::string& rid,double seed){ZoneRecord* z=zone(id);if(!z||z->seed!=seed||z->minedSet.count(rid))return;z->minedSet.insert(rid);z->mined.push_back(rid);};}
 Zone* Bus::simOf(const std::string& roomId){for(auto& [k,s]:sims)if(s->fleet.has(roomId))return s.get();return nullptr;}
 // occupiedByShips: the other simulating ships in that zone, as they are right now (two ships arriving in the same tick
 // still see each other).

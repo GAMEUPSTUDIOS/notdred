@@ -261,7 +261,7 @@ static void setVel(b2Body* b,V2 v){setVelocity(b,v);if((v.x!=0||v.y!=0)&&!b->IsA
 void Ship::stepController(Crew& c,double dt){if(c.piloting){pilot(c,dt);c.jumpWas=c.keys.space;return;}b2Body* player=c.body;
  V2 p=vv(player->GetPosition()),v=vv(player->GetLinearVelocity());const Keys& k=c.keys;
  const int move=(k.moveRight()?1:0)-(k.moveLeft()?1:0);const bool up=k.upKey(),down=k.downKey();
- if(!c.manning.empty()&&(move||up||down||k.space))c.manning.clear();
+ if(!c.manning.empty()&&(move||up||down||k.space))c.manning.clear();if(!c.manning.empty()&&c.pusherHeld)controllerFire(c);
  const Tile* ladder=nullptr;for(const Tile* t:terrainOfType("ladder"))if(!(t->rotation%2)&&std::fabs(t->x-p.x)<.6&&t->y-p.y<1.2&&p.y-t->y<1.04){ladder=t;break;}
  if(!ladder)c.climbing=false;else if((up||down)&&c.ladderCooldown<=0){c.climbing=true;c.ladderX=ladder->x;}
  if(c.climbing&&move){double top=1e18;for(const Tile* t:terrainOfType("ladder"))if(t->x==c.ladderX)top=std::min(top,(double)t->y);

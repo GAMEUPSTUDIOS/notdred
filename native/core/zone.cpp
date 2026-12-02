@@ -12,7 +12,7 @@ static double tileHp(const std::string& kind){const J& T=data().raw.at("WORLD_TI
 static double num(const J& o,const char* k,double d=0){return val(o,k,d);}
 static b2Fixture* boxFixture(b2Body* b,double hx,double hy,V2 c,float friction=.2f,float density=0,float restitution=0){b2PolygonShape s;s.SetAsBox((float)hx,(float)hy,bv(c),0);b2FixtureDef fd;fd.shape=&s;fd.friction=friction;fd.density=density;fd.restitution=restitution;return b->CreateFixture(&fd);}
 
-Zone::Zone(const std::string& zid,double sd,const J& minedList,const J& saved,const MissionState* m):id(zid),seed(sd),mission(m){
+Zone::Zone(const std::string& zid,double sd,const J& minedList,const J& saved,const MissionState* m,bool actors):id(zid),seed(sd),mission(m),withActors(actors){
  def=&zoneDef(id);if(!data().zones.contains(id))id=val(*def,"id",data().startZone);
  if(minedList.is_array())for(auto& v:minedList)if(v.is_string())mined.insert(v.get<std::string>());
  if(saved.is_object()){for(const char* k:{"boulders","loot"})if(saved.contains(k)&&saved[k].is_array())st[k]=saved[k];}
@@ -28,9 +28,9 @@ double Zone::random(){if(rngOverride)return rngOverride();if(diceAt<dice.size())
 // per cell; mining a cell rebuilds only its chunk.
 std::string Zone::rockChunkOf(double x,double y)const{const double C=data().raw.at("ROCK_CHUNK").get<double>();
  return jsNum(std::floor((x-grid.minX)/grid.cell/C))+":"+jsNum(std::floor((y-grid.minY)/grid.cell/C));}
-void Zone::buildRockChunk(const std::string& k){RockChunk* ch=rockChunks.get(k);if(!ch)return;if(ch->body){world->destroy(ch->body);ch->body=nullptr;}ch->dirty=false;if(ch->cells.empty())return;
+void Zone::buildRockChunk(const std::string& k){RockChunk* ch=rockChunks.get(k);if(!ch)return;if(ch->body){tags.erase(ch->body);world->destroy(ch->body);ch->body=nullptr;}ch->dirty=false;if(ch->cells.empty())return;
  const double c=grid.cell;std::unordered_set<std::string> taken;auto has=[&](double x,double y){const std::string q=keyd(x,y);return ch->cells.count(q)&&!taken.count(q);};
- b2BodyDef d;ch->body=world->w.CreateBody(&d);std::vector<const Rock*> cells;for(auto& id:ch->cells)if(const Rock* r=rocks.get(id))cells.push_back(r);
+ b2BodyDef d;ch->body=world->w.CreateBody(&d);tags[ch->body]={BodyTag::chunk,k,0};std::vector<const Rock*> cells;for(auto& id:ch->cells)if(const Rock* r=rocks.get(id))cells.push_back(r);
  std::sort(cells.begin(),cells.end(),[](const Rock* a,const Rock* b){return a->y!=b->y?a->y<b->y:a->x<b->x;});
  for(const Rock* r:cells){if(taken.count(r->id))continue;int w=1,h=1;while(has(r->x+w*c,r->y))w++;
   for(;;){bool row=true;for(int i=0;i<w;i++)if(!has(r->x+i*c,r->y+h*c)){row=false;break;}if(!row)break;h++;}
@@ -112,7 +112,7 @@ WorldLoot& Zone::addWorldLoot(const std::string& type,V2 p,int count,V2 velocity
 // r: a round boulder of that radius (the Pits' shaft); without it, a square stone block (wall pockets).
 Boulder& Zone::addBoulder(const std::string& bid,V2 p,double a,double r){b2BodyDef d;d.type=b2_dynamicBody;d.position=bv(p);d.angle=(float)a;d.linearDamping=r?.8f:2.5f;d.angularDamping=r?1.f:3.f;
  b2Body* body=world->w.CreateBody(&d);if(r){b2CircleShape s;s.m_radius=(float)r;b2FixtureDef fd;fd.shape=&s;fd.density=.9f;fd.friction=.5f;fd.restitution=.05f;body->CreateFixture(&fd);}
- else boxFixture(body,1.8,1.8,{0,0},.6f,6,.05f);Boulder b;b.id=bid;b.body=body;b.r=r;boulders.push_back(b);return boulders.back();}
+ else boxFixture(body,1.8,1.8,{0,0},.6f,6,.05f);tags[body]={BodyTag::boulder,bid,0};Boulder b;b.id=bid;b.body=body;b.r=r;boulders.push_back(b);return boulders.back();}
 static double fixed2(double v){return jsFixed(v,2);}
 // Boulders at rest don't change: a snapshot carries only the moving ones (with their velocity), and every boulder once
 // a second (all=true) for anyone who just arrived.
@@ -139,7 +139,8 @@ void Zone::setup(){world=std::make_unique<World>(V2(0,20));{b2BodyDef d;dockBody
    RockChunk* ch=rockChunks.get(r.chunk);if(!ch)ch=&rockChunks.set(r.chunk,RockChunk());ch->dirty=true;ch->cells.insert(rid);}
   decorateZone();rebuildDirtyRockChunks();st.erase("treasure");refreshTreasure();}
  if(st.contains("loot"))for(auto& i:st["loot"]){if(!i.is_object())continue;WorldLoot& l=addWorldLoot(val(i,"type",""),{num(i,"x"),num(i,"y")},val(i,"count",1),{num(i,"vx"),num(i,"vy")});
-  l.body->SetTransform(l.body->GetPosition(),(float)num(i,"angle"));l.body->SetAngularVelocity((float)num(i,"spin"));l.grace=num(i,"grace");}}
+  l.body->SetTransform(l.body->GetPosition(),(float)num(i,"angle"));l.body->SetAngularVelocity((float)num(i,"spin"));l.grace=num(i,"grace");}
+ if(withActors)setupDungeonActors();}
 // Zone extras chosen from the seed, so every ship (and the zone server) agrees on them:
 //   Canary seekers — rock tiles that are really dormant seeker bots (they wake when shot).
 //   The Pits — boulders of many sizes packed into the three holes; wall pockets (flux and turret ore sealed by a loose
@@ -180,10 +181,10 @@ void Zone::shipBox(FleetShip& f){while(b2Fixture* x=f.body->GetFixtureList())f.b
 void Zone::shipNoclipApply(FleetShip& f){for(b2Fixture* x=f.body->GetFixtureList();x;x=x->GetNext()){b2Filter d;d.groupIndex=0;d.categoryBits=1;d.maskBits=f.noclip?0:0xffff;x->SetFilterData(d);}}
 static void massOf(b2Body* b,double mass){b2MassData md;md.mass=(float)mass;md.center.Set(0,0);md.I=0;b->SetMassData(&md);}
 bool Zone::zsAddShip(const std::string& sid,const ShipInfo& s){zsRemoveShip(sid);b2BodyDef d;d.type=b2_dynamicBody;d.position=bv({s.x,s.y});d.fixedRotation=true;d.linearDamping=(float)(std::isnan(s.damping)?.55:s.damping);d.gravityScale=0;
- FleetShip f;f.id=sid;f.name=s.name;f.body=world->w.CreateBody(&d);f.ext=s.ext;f.size=s.size;f.mass=s.mass?s.mass:100;f.damping=std::isnan(s.damping)?.55:s.damping;
+ FleetShip f;f.id=sid;f.name=s.name;f.body=world->w.CreateBody(&d);tags[f.body]={BodyTag::ghost,sid,0};f.ext=s.ext;f.size=s.size;f.mass=s.mass?s.mass:100;f.damping=std::isnan(s.damping)?.55:s.damping;
  shipBox(f);massOf(f.body,f.mass);setVelocity(f.body,{s.vx,s.vy});fleet.set(sid,f);zsUpdateShip(sid,s);return true;}
 bool Zone::zsRemoveShip(const std::string& sid,ShipInfo* out){FleetShip* f=fleet.get(sid);if(!f)return false;if(out){const V2 p=vv(f->body->GetPosition()),v=vv(f->body->GetLinearVelocity());out->x=p.x;out->y=p.y;out->vx=v.x;out->vy=v.y;}
- world->destroy(f->body);fleet.erase(sid);return true;}
+ tags.erase(f->body);world->destroy(f->body);fleet.erase(sid);return true;}
 static bool sameExt(const ShipExt& a,const ShipExt& b){return jsNum(a.l)==jsNum(b.l)&&jsNum(a.r)==jsNum(b.r)&&jsNum(a.t)==jsNum(b.t)&&jsNum(a.b)==jsNum(b.b);}
 void Zone::zsUpdateShip(const std::string& sid,const ShipInfo& s){FleetShip* fp=fleet.get(sid);if(!fp)return;FleetShip& f=*fp;if(!s.name.empty())f.name=s.name;if(s.size)f.size=s.size;
  if(!sameExt(s.ext,f.ext)){f.ext=s.ext;shipBox(f);massOf(f.body,f.mass);shipNoclipApply(f);}
@@ -196,6 +197,8 @@ void Zone::zsPlaceShip(const std::string& sid,const ShipInfo& s){FleetShip* f=fl
 void Zone::zsForces(const std::string& sid,std::vector<ShipPush> forces,std::vector<ShipPush> impulses){FleetShip* f=fleet.get(sid);if(!f)return;f->forces=std::move(forces);f->impulses=std::move(impulses);}
 bool Zone::zsShip(const std::string& sid,ShipInfo& pose,double& kx,double& ky){FleetShip* f=fleet.get(sid);if(!f)return false;const V2 p=vv(f->body->GetPosition()),v=vv(f->body->GetLinearVelocity());
  pose.x=p.x;pose.y=p.y;pose.vx=v.x;pose.vy=v.y;kx=f->kx;ky=f->ky;f->kx=f->ky=0;return true;}
+// Ships hand their projectiles to the zone.
+void Zone::zsFire(const std::string& sid,const std::vector<Shot>& list){for(Shot s:list){s.owner=sid;shots.push_back(s);}}
 // Loot thrown out of a ship (ejectors, hull leaks, broken tiles) joins the zone.
 void Zone::zsAddLoot(const std::string& type,double x,double y,int count,double vx,double vy,double grace){const auto& ty=data().types;if(std::find(ty.begin(),ty.end(),type)==ty.end()||!(count>0))return;
  WorldLoot& l=addWorldLoot(type,{x,y},count,{vx,vy});l.grace=grace;}
@@ -219,7 +222,20 @@ void Zone::zsStep(double dt){clock+=dt;
   if(!f.impulses.empty()){V2 v=vv(f.body->GetLinearVelocity());const double inv=1/f.mass;for(auto& a:f.impulses){v.x+=inv*a.fx;v.y+=inv*a.fy;}f.body->SetAwake(true);setVelocity(f.body,v);}
   f.forces.clear();f.impulses.clear();}
  for(auto& i:worldLoot)i->grace=std::max(0.0,i->grace-dt);mergeTouchingLoot();
- world->step(dt);}
+ if(combat()){target=nullptr;tickBotRespawn(dt);}
+ // The shared world (hulls, rock, bots, boulders, loot) is solved by Box2D, like ship interiors.
+ world->step(dt);
+ if(combat()){
+  // Each bot hunts the nearest ship (bots ignore ships parked on a portal). Bots far from every ship decide only every
+  // 6th step and keep their last heading in between; near ones think every step.
+  zsTick++;const double keep=data().raw.at("BOT_RULES").at("portalKeepout").get<double>();
+  if(!botsPaused)for(Bot* bot:allBots()){const V2 bp=vv(bot->body->GetPosition());FleetShip* f=nullptr;double bd=INFINITY;for(auto& [id,x]:fleet){const double d=(bp-vv(x.body->GetPosition())).len();if(d<bd){bd=d;f=&x;}}
+   target=f;if(!f)continue;const J& def=data().bots[bot->species];
+   if((bp-vv(f->body->GetPosition())).len()>160&&(zsTick+bot->index)%6){if(bot->hasBest){const double m=bot->body->GetMass(),t=def["thrust"];if(!bot->body->IsAwake())bot->body->SetAwake(true);bot->body->ApplyForceToCenter(bv({bot->best.x*m*t,bot->best.y*m*t}),true);}continue;}
+   botThink(*bot,dt,nearPortal(vv(f->body->GetPosition()),keep));}
+  target=nullptr;tickShots(dt);scoreOwner.clear();zsEnemyShots(dt);refreshTreasure();}
+ else{shots.clear();enemyShots.clear();}
+ target=nullptr;}
 // ---- Treasure (missions.js) -----------------------------------------------------------------------------------------
 // The Pits (ℵ25): "a new treasure block will spawn every 5 minutes". Which rock cells hold treasure is decided by the
 // seed alone (cells ranked by a hash): the first gen.treasure + (minutes elapsed / 5) ranks are treasure.
