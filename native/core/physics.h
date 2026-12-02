@@ -8,7 +8,9 @@ namespace nd {
 inline b2Vec2 bv(V2 v){return b2Vec2((float)v.x,(float)v.y);}
 inline V2 vv(b2Vec2 v){return {v.x,v.y};}
 // JavaScript's Math.round (halves go up, also for negatives).
-inline double jsRound(double v){return std::floor(v+0.5);}
+// Math.round as V8 does it: up to the ceiling, then back one if that went more than a half (floor(v+0.5) differs, e.g. for
+// 0.49999999999999994, and gives +0 where JavaScript gives -0).
+inline double jsRound(double v){double r=std::ceil(v);if(r-0.5>v)r-=1.0;return r;}
 // A Box2D world stepped the way the server's native interiors are (native/physics.cpp): two half steps of 8 velocity
 // and 3 position iterations, then "still groups" — touching bodies that have all rested under Box2D's sleep
 // tolerances for a second are put to sleep together (a crammed pile otherwise never sleeps).
