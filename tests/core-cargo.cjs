@@ -44,7 +44,7 @@ function compare(name,label,want,got,loose){
   const g=createRoom(JSON.parse(JSON.stringify(saved)),{});g.join('a','A',true,'captain');
   const jsState=()=>JSON.parse(g.run(`(()=>{bindCrew('a');const o=JSON.stringify({stacks:slots.map((t,i)=>t?{type:t,count:stackCounts[i]}:null),selected,tool,notices:currentCrew.notices||[],
    items:items.map(i=>({type:i.type,count:i.count,x:i.body.getPosition().x,y:i.body.getPosition().y})),boxes:boxes.map(b=>({size:b.size,materials:b.materials,x:b.body.getPosition().x,y:b.body.getPosition().y}))});storeCrew();return o;})()`));
-  const cores=[];for(const [name,core] of [['native',native],['wasm',wasm]]){const {ship}=core.call({op:'ship.new',saved:JSON.parse(JSON.stringify(saved))});core.call({op:'ship.join',ship,uid:'a',name:'A',rank:'captain',admin:true});cores.push({name,core,ship});}
+  const cores=[];for(const [name,core] of (process.env.NATIVE_ONLY?[['native',native]]:[['native',native],['wasm',wasm]])){const {ship}=core.call({op:'ship.new',saved:JSON.parse(JSON.stringify(saved))});core.call({op:'ship.join',ship,uid:'a',name:'A',rank:'captain',admin:true});cores.push({name,core,ship});}
   const coreState=c=>{const s=c.core.call({op:'ship.state',ship:c.ship}),h=s.crew.a;return {stacks:h.stacks,selected:h.selected,tool:h.tool,notices:h.notices,items:s.items,boxes:s.boxes};};
   let n=0;for(const st of steps){
    if(st[0]==='cmd'){g.command(st[1],st[2]);for(const c of cores)c.core.call({op:'ship.command',ship:c.ship,uid:st[1],msg:st[2]});}

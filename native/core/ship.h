@@ -192,7 +192,42 @@ struct Ship{
  void setPose(double x,double y,double vx,double vy,double kx,double ky);
  void noteKick(double dx,double dy){shipKick.n++;shipKick.x+=dx;shipKick.y+=dy;}
  bool clearSpawnSpot();
+ // ---- travel (zones.js setupZone's arrival, travelZone, usePortal; missions.js tow home; room-runtime spawnInFreeport)
+ std::function<Zone*(const std::string&)> zoneProvider;   // the bus's shared world for a zone
+ Zone* zoneFor(const std::string& id);std::unique_ptr<Zone> ownZone;
+ double portalCooldown=0,fireCooldown=0;
+ bool combatHere()const;
+ bool anchored()const;
+ void arrive(const std::string& arrival);
+ void travelZone(Crew& c,std::string to,std::string arrival);
+ void usePortal(Crew& c);
+ bool returnToFreeport(const std::string& reason);
+ void missionSendHome();
+ void tickReturn(double dt);
+ void tickMissions(double dt);
+ void tickZone(double dt);
+ J spawnInFreeport();
+ const MissionState* mission=nullptr;   // the bus's schedule
  void arriveInZone();              // initialize's last part: a ship loading in a Freeport is never docked, and is moved off a pier
+ // ---- shields, damage, score and the tow home (combat.js, missions.js; stage 7b)
+ double shipHP=0,lastShieldHit=-99,boosterLeft=0,boosterTotal=6,criticalFor=0,renameIn=0;int shipScore=0;std::string shipName,roomId;
+ std::set<std::string> brokenHull;
+ std::vector<double> dice;size_t diceAt=0;   // tests may script the dice
+ int maxHP()const{return shipMaxHP(bounds);}
+ void addScore(double n);
+ struct Hit{Block* b=nullptr;Tile* t=nullptr;Mount* m=nullptr;std::string key;explicit operator bool()const{return b||t||m;}};
+ Hit hitAtCell(int x,int y);
+ Crew* boundCrew();            // whoever the JavaScript had bound last (the room's player): for effects' origin
+ void effectAt(double x,double y,const std::string& color,const std::string& label);
+ void addWorldLoot(const std::string& type,V2 p,int count,V2 v);   // loot thrown out of the ship joins its zone
+ void breakShipTile(Hit h,const std::string& kind);
+ void hitShipTile(Hit h,const std::string& kind,double amount);
+ bool shrinkFromDamage(const std::string& side);
+ void critCargoHit(V2 point);
+ bool damageShip(double amount,V2 point,const V2* dir,V2* exit);
+ J pierceShip(double amount,V2 a,V2 b);
+ void hullEntryHit(V2 point);
+ void tickBooster(double dt);void tickShields(double dt);void useBooster(Crew& c);void applyBooster(Crew& c);
  // commands (room-runtime command): the parts ported so far
  void command(const std::string& id,const J& msg);
  Tile* fabFor(Crew& m,const J& msg);

@@ -40,7 +40,8 @@ both core builds, and compares results: exactly for rules, within stated toleran
 | 6m | JavaScript's Math functions (V8 12.4's fdlibm copied in as jsmath, V8's Math.hypot) | tests/core-jsmath.cjs | done (bit for bit, 2.4 million values) |
 | 6 | zones (zone.h: rock cells and greedy chunk rectangles, mining, the Freeport harbour, portals and the mission portal, arrivals and berths, boulders, loot, treasure ranks) | tests/core-zones.cjs | done (exact, every zone; travelling, regeneration and the mission schedule go with the ship's exterior and the zone bus: stages 7 and 8) |
 | 7a | the outside: piloting (thrusters, starter gimbals, braking), mass and drag, Freeport arrivals and docking; the zone fleet (zone-runtime: hull boxes, forces, poses) and the bus's tick (zone-bus step: exteriors, worlds, spawn clearance, poses) | tests/core-exterior.cjs | done (poses identical to the 0.01 mm) |
-| 7b | combat (rounds, turrets, damage, shields, bots, PvP), hatches and ejectors, zone loot | | next |
+| 7b-1 | the ship's side of combat: shields (regeneration, boosters), critical hits walking to the first tile, tiles breaking off as zone loot, the hull shrinking, cargo knocked about or blown out, piercing rounds; the tow home, portals, dev travel, spawning in a Freeport | tests/core-damage.cjs | done (exact; positions after loot heaps burst are chaotic) |
+| 7b-2 | turrets (RC fire, waves, controllers, manning, bursts and autos), rounds and bots in the zone, mining, boulders, PvP, hatches and ejectors | | next |
 | 8 | room orchestration (crew, ranks, commands), save codec (same format), snapshots (same wire format) | | |
 | 9 | server on the core (all server tests pass), page prediction on the WebAssembly core | | |
 
@@ -52,6 +53,8 @@ settle differently. Those are chaotic either way; the tests keep to cases with o
 totals, counts and logic everywhere.
 
 ## Fixed in the JavaScript while porting (so both agree)
+- Sleeping cargo never had its full merge pass: one counter was bumped by the ship's items and then by its (empty)
+  zone loot every tick, so the items' call never landed on a multiple of 30. Each list keeps its own count now.
 - Asking where the other ships are (occupiedByShips, for arrivals) read their exterior, which also took their pending
   placement: a ship placed that tick could be left where its zone had it. It reads without taking now.
 - A loose item squeezed inside a block was never rescued: the collision skin had already set the block's mask to 0,
@@ -78,6 +81,9 @@ totals, counts and logic everywhere.
   The difference is in the last float bit and only shows in chaotic cases (see above).
 
 ## Known differences kept on purpose
+- A stack whose position is no longer a number is dropped (the JavaScript threw it into the zone at NaN).
+- Shrinking the hull breaks each tile in the strip once: the JavaScript could break a machine twice (once falling off
+  a broken block, then again from its list), dropping its item twice.
 - Zone loot never merged in the JavaScript zone simulation (its planck contact lists are never filled there); the core
   merges touching stacks as the rule intends.
 - Docking takes the first dock piece found touching; when a hull touches two at once, the JavaScript took whichever

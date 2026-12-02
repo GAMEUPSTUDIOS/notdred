@@ -9,7 +9,7 @@ std::string fixItemType(const std::string& t){const auto& ty=data().types;if(std
 J fixMaterials(const J& m){J out=J::object();if(!m.is_object())return out;for(auto& [k,v]:m.items()){std::string t=fixItemType(k);if(!t.empty()&&v.is_number()&&v.get<double>()>0)out[t]=(out.contains(t)?out[t].get<double>():0)+v.get<double>();}return out;}
 static bool isType(const std::string& t){const auto& ty=data().types;return std::find(ty.begin(),ty.end(),t)!=ty.end();}
 static int total(const J& m){int n=0;for(auto& [k,v]:m.items())if(v.is_number())n+=v.get<int>();return n;}
-double Ship::random(){seed^=seed<<13;seed^=seed>>7;seed^=seed<<17;return (seed>>11)*(1.0/9007199254740992.0);}
+double Ship::random(){if(diceAt<dice.size())return dice[diceAt++];seed^=seed<<13;seed^=seed>>7;seed^=seed<<17;return (seed>>11)*(1.0/9007199254740992.0);}
 // ---- Notices (room-runtime notify): to whoever acted, else to everyone aboard ------------------------------------
 static void notify(Crew& c,const std::string& text){std::u16string u=toU16(text);if(u.size()>240)u.resize(240);std::string t=fromU16(u);if(c.notices.empty()||c.notices.back()!=t)c.notices.push_back(t);if(c.notices.size()>8)c.notices.erase(c.notices.begin());}
 void Ship::toast(const std::string& text){if(actor)notify(*actor,text);else for(auto& [id,c]:crew)notify(c,text);}
@@ -34,7 +34,7 @@ void Ship::scatter(const std::string& type,int count,V2 p,J intakeFrom){while(co
   spawnItem(type,{x,clamp(p.y-.4,bounds.t+.9,bounds.b-.9)},{0,0},n).intakeFrom=intakeFrom;count-=n;}}
 void Ship::destroyItem(size_t i){inside->destroy(items[i]->body);items.erase(items.begin()+i);}
 void Ship::dropItem(Crew& c,bool split){const std::string t=c.slots[c.selected];if(c.piloting||t.empty()||!c.counts[c.selected]){toast("Select a carried item while on foot.");return;}
- V2 p=vv(c.body->GetPosition()),aim=c.mouseActive?c.mouse:V2(p.x+c.facing,p.y-.3),dir=aim-p;if(dir.len()<.01)dir.x=c.facing;dir.normalize();
+ V2 p=vv(c.body->GetPosition()),aim=c.mouseActive?localMouse(c):V2(p.x+c.facing,p.y-.3),dir=aim-p;if(dir.len()<.01)dir.x=c.facing;dir.normalize();
  const V2 cand[4]={{p.x+dir.x*.9,p.y+dir.y*.9},{p.x-c.facing*.9,p.y-.3},{p.x,p.y-.95},{p.x,p.y}};const V2* q=nullptr;
  for(const V2& o:cand){if(!(o.x>bounds.l+.85&&o.x<bounds.r-.85&&o.y>bounds.t+.85&&o.y<bounds.b-.85))continue;bool hit=false;
   for(auto& [k,b]:blocks)if(std::fabs(b.x-o.x)<.85&&std::fabs(b.y-o.y)<.85){hit=true;break;}
@@ -111,10 +111,16 @@ void Ship::tickSafeguards(double dt){const J& S=data().raw.at("SAFETY");const do
  safetyTimer+=dt;if(safetyTimer<S.at("checkInterval").get<double>())return;const double step=safetyTimer;safetyTimer=0;
  for(auto& i:items){if(wedgedInSolid(i->body)){i->stuck+=step;if(i->stuck>=S.at("compactionSeconds").get<double>()){rescueBody(i->body,true);i->stuck=0;}}else i->stuck=0;}
  if((int)items.size()>S.at("maxLooseStacks").get<int>()){int merged=mergeLooseStacks();if(merged)toastAll("Cargo tidy-up: merged "+std::to_string(merged)+" loose stacks.");}
- // TODO stage 7 (exterior): past hardLooseStacks the oldest excess stacks are ejected into the zone as loot.
+ // Past hardLooseStacks the oldest excess stacks are ejected into the zone as loot.
+ const int hard=S.at("hardLooseStacks").get<int>();if((int)items.size()>hard){const int extra=(int)items.size()-hard;
+  for(int k=0;k<extra;k++){Item& i=*items[0];addWorldLoot(i.type,{shipPos.x,bounds.t-4+shipPos.y},i.count,shipVel);destroyItem(0);}
+  toastAll(std::to_string(extra)+" loose stacks were ejected: too much cargo lying around (limit "+std::to_string(hard)+").");}
 }
 // Cargo pushed out through solid hull goes back in (a broken hull lets it out into the zone: stage 7, with the exterior).
-void Ship::tickHullLeaks(){for(auto& i:items){V2 p=vv(i->body->GetPosition());if(p.x>bounds.l-.5&&p.x<bounds.r+.5&&p.y>bounds.t-.5&&p.y<bounds.b+.5)continue;if(std::isfinite(p.x)&&std::isfinite(p.y))rescueBody(i->body,true);}}
+// (The hull never breaks, so loot never leaks out through it: a stack outside is put back in. One whose position is
+// no longer a number is dropped — the JavaScript threw it into the zone at NaN, poisoning the zone's world.)
+void Ship::tickHullLeaks(){for(size_t k=0;k<items.size();k++){Item& i=*items[k];V2 p=vv(i.body->GetPosition());if(p.x>bounds.l-.5&&p.x<bounds.r+.5&&p.y>bounds.t-.5&&p.y<bounds.b+.5)continue;
+ if(std::isfinite(p.x)&&std::isfinite(p.y))rescueBody(i.body,true);else destroyItem(k--);}}
 void Ship::tickTrashDecay(double dt){const double life=val(data().ammo.at("trash"),"itemDecay",45.0);
  for(size_t k=items.size();k-->0;){Item& i=*items[k];if(i.type=="trash"&&random()<dt/life){i.count--;if(i.count<=0)destroyItem(k);}}
  for(auto& b:boxes){int n=b->materials.contains("trash")&&b->materials["trash"].is_number()?b->materials["trash"].get<int>():0;if(n>0&&random()<dt*std::min(16,n)/life/4)b->materials["trash"]=n-1;}}

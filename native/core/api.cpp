@@ -48,6 +48,22 @@ static J shipOp(const std::string& op,const J& q){
  Ship& s=shipOf(q);
  if(op=="ship.join"){Crew& c=s.newCrew(str(field(q,"uid")),str(field(q,"name")));c.admin=flag(q,"admin");s.setRank(c.id,str(field(q,"rank",J("guest"))));s.spawnKit(c);return {{"ok",true}};}
  if(op=="ship.command"){s.command(str(field(q,"uid")),field(q,"msg",J::object()));return {{"ok",true}};}
+ // combat and travel entry points the zone (stage 7b) will call, for the tests until then
+ if(op=="ship.call"){const std::string fn=str(field(q,"fn"));const J a=field(q,"args",J::array());auto arg=[&](size_t i){return i<a.size()?a[i]:J();};auto n=[&](size_t i){return arg(i).is_number()?arg(i).get<double>():0.0;};
+  auto pt=[&](size_t i){const J& v=arg(i);return V2(val(v,"x",0.0),val(v,"y",0.0));};
+  if(q.contains("dice")&&q["dice"].is_array()){s.dice.clear();s.diceAt=0;for(auto& d:q["dice"])if(d.is_number())s.dice.push_back(d.get<double>());}
+  if(fn=="damageShip"){V2 d=pt(2),ex;const bool hasDir=arg(2).is_object();const bool through=s.damageShip(n(0),pt(1),hasDir?&d:nullptr,&ex);return {{"result",through?J({{"exit",{{"x",ex.x},{"y",ex.y}}}}):J()}};}
+  if(fn=="pierceShip")return {{"result",s.pierceShip(n(0),pt(1),pt(2))}};
+  if(fn=="hullEntryHit"){s.hullEntryHit(pt(0));return {{"result",nullptr}};}
+  if(fn=="shrinkFromDamage")return {{"result",s.shrinkFromDamage(str(arg(0)))}};
+  if(fn=="critCargoHit"){s.critCargoHit(pt(0));return {{"result",nullptr}};}
+  if(fn=="returnToFreeport")return {{"result",s.returnToFreeport(str(arg(0)))}};
+  if(fn=="spawnInFreeport")return {{"result",s.spawnInFreeport()}};
+  if(fn=="placeShip"){s.shipPos=pt(0);s.shipVel={0,0};s.zonePlaced=true;return {{"result",nullptr}};}
+  if(fn=="dice")return {{"result",nullptr}};   // just set the dice (for the next tick)
+  if(fn=="set"){const std::string k=str(arg(0));if(k=="shipHP")s.shipHP=n(1);else if(k=="criticalFor")s.criticalFor=n(1);else if(k=="lastShieldHit")s.lastShieldHit=n(1);else fail("unknown field "+k);return {{"result",nullptr}};}
+  fail("unknown ship call "+fn);}
+ if(op=="ship.combat")return {{"shipHP",s.shipHP},{"maxHP",s.maxHP()},{"criticalFor",s.criticalFor},{"score",s.shipScore},{"boosterLeft",s.boosterLeft},{"boosterTotal",s.boosterTotal},{"lastShieldHit",s.lastShieldHit},{"zone",s.zone},{"name",s.shipName},{"used",s.diceAt}};
  if(op=="ship.exterior"){J o=s.exterior(true);J d=J::object();if(s.docked.on){d["side"]=s.docked.side;d["at"]=s.docked.at;if(s.docked.range){d["lo"]=s.docked.lo;d["hi"]=s.docked.hi;}}o["dock"]=d;o["undockCooldown"]=s.undockCooldown;return o;}
  if(op=="ship.state"){J st=s.state();J hands=J::object();for(auto& [id,c]:s.crew){J h=J::array();for(int i=0;i<5;i++)h.push_back(c.slots[i].empty()?J():J({{"type",c.slots[i]},{"count",c.counts[i]}}));hands[id]={{"stacks",h},{"selected",c.selected},{"tool",c.tool},{"notices",c.notices},{"piloting",c.piloting},{"buildRotation",c.buildRotation},{"manning",c.manning},{"activeFab",c.activeFab}};}st["crew"]=hands;return st;}
  // Internal rules one at a time, for the differential tests.
@@ -94,6 +110,7 @@ static J busOp(const std::string& op,const J& q){
   for(int i=0;i<n;i++){for(auto& r:B.rooms)r.game->tick(dt);B.bus->step(B.rooms,dt);
    if(tr){J t=J::object();for(auto& r:B.rooms)t[r.id]=r.game->exterior(true);trace.push_back(t);}}
   return {{"trace",trace}};}
+ if(op=="bus.loot"){J out=J::object();for(auto& [zid,s]:B.bus->sims){J l=J::array();for(auto& i:s->worldLoot){const V2 p=vv(i->body->GetPosition()),v=vv(i->body->GetLinearVelocity());l.push_back({{"type",i->type},{"count",i->count},{"x",p.x},{"y",p.y},{"vx",v.x},{"vy",v.y},{"grace",i->grace}});}out[zid]=l;}return {{"zones",out}};}
  if(op=="bus.fleet"){J out=J::object();for(auto& [zid,s]:B.bus->sims){J f=J::object();for(auto& [sid,x]:s->fleet){const V2 p=vv(x.body->GetPosition()),v=vv(x.body->GetLinearVelocity());
     f[sid]={{"x",p.x},{"y",p.y},{"vx",v.x},{"vy",v.y},{"mass",x.mass},{"docked",x.docked},{"static",x.body->GetType()==b2_staticBody},{"ext",{{"l",x.ext.l},{"r",x.ext.r},{"t",x.ext.t},{"b",x.ext.b}}}};}out[zid]=f;}return {{"zones",out}};}
  fail("unknown op "+op);return J();}

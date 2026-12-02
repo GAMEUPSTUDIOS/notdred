@@ -14,8 +14,8 @@ static std::string fabKind(const Tile& t){auto it=t.extra.find("kind");if(it!=t.
 static std::string placedName(const Tile* t){if(!t)return nameOf("block");if(t->type=="fabricator")return data().raw.at("FABRICATORS").at(fabKind(*t)).at("name");return nameOf(t->type);}
 static double dist(V2 a,V2 b){return (a-b).len();}
 static V2 pos(const Crew& c){return vv(c.body->GetPosition());}
-V2 Ship::localMouse(const Crew& c)const{return c.mouse;}
-std::pair<int,int> Ship::cursorCell(const Crew& c)const{return {(int)jsRound(c.mouse.x),(int)jsRound(c.mouse.y)};}
+V2 Ship::localMouse(const Crew& c)const{return {c.mouse.x-shipPos.x,c.mouse.y-shipPos.y};}   // ship.getLocalPoint(mouse) (ships never turn)
+std::pair<int,int> Ship::cursorCell(const Crew& c)const{const V2 m=localMouse(c);return {(int)jsRound(m.x),(int)jsRound(m.y)};}
 void Ship::actionEffect(double x,double y,const std::string& color,const std::string& label,const Crew& c){V2 f=pos(c);effects.push_back({{"x",x},{"y",y},{"w",1},{"h",1},{"life",.5},{"color",color},{"label",label},{"from",{{"x",f.x+c.facing*.3},{"y",f.y-.2}}}});}
 // ---- Reach ---------------------------------------------------------------------------------------------------------
 // A tile is in reach along a clear line from you to its centre, or to any of four points near its corners.
@@ -34,13 +34,13 @@ std::pair<int,int> Ship::buildAnchor(const std::string& t,V2 m,const Crew& who)c
  if(!physicsMachineType(t).empty()||t=="storage")return c;
  if(t=="helm"){int x0=(int)jsRound(m.x-.5),y0=(int)jsRound(m.y-.5);return {x0,y0+1};}
  auto off=footprintCells(t,0,0,who.buildRotation);double mx=0,my=0;for(auto [x,y]:off){mx+=x;my+=y;}mx/=off.size();my/=off.size();return {(int)jsRound(m.x-mx),(int)jsRound(m.y-my)};}
-std::pair<int,int> Ship::buildCell(const std::string& t,const Crew& c)const{return buildAnchor(t,c.mouse,c);}
+std::pair<int,int> Ship::buildCell(const std::string& t,const Crew& c)const{return buildAnchor(t,localMouse(c),c);}
 double Ship::supportTopBelow(double x0,double x1,double yFrom)const{double best=NAN;const int k0=(int)std::ceil(x0-.5+1e-6),k1=(int)std::floor(x1+.5-1e-6);
  for(int x=k0;x<=k1;x++)for(int y=std::max((int)jsRound(yFrom),bounds.t+1);y<=bounds.b;y++){const Tile* t=y<bounds.b?terrainAt(x,y):nullptr;
   if(y==bounds.b||blocks.has(key(x,y))||(t&&!t->body&&inTable("SUPPORT_TYPES",t->type))){if(std::isnan(best)||y-.5<best)best=y-.5;break;}}return best;}
 bool Ship::placementPoint(std::pair<int,int> c,const std::string& type,const Crew& who,V2& out)const{int w=1,h=1;{std::string mt=physicsMachineType(type);if(type=="storage"){w=h=2;}else if(!mt.empty())sizeOf(mt,w,h);}
  V2 aim;bool have=false;if(placingAim){aim=*placingAim;have=true;}else if(who.buildJob.is_object()&&who.buildJob.contains("p")){aim={who.buildJob["p"]["x"].get<double>(),who.buildJob["p"]["y"].get<double>()};have=true;}
- if(!have&&who.mouseActive){V2 m=who.mouse;if(std::fabs(m.x-c.first)<=.5&&std::fabs(m.y-c.second)<=.5){aim=m;have=true;}}if(!have)aim={(double)c.first,(double)c.second};
+ if(!have&&who.mouseActive){V2 m=localMouse(who);if(std::fabs(m.x-c.first)<=.5&&std::fabs(m.y-c.second)<=.5){aim=m;have=true;}}if(!have)aim={(double)c.first,(double)c.second};
  const double x=clamp(aim.x,bounds.l+.5+w/2.0,bounds.r-.5-w/2.0);
  if(type=="storage"){V2 p{x,clamp(aim.y,bounds.t+.5+h/2.0,bounds.b-.5-h/2.0)};if(!boxSpace(p,w,nullptr,false,&who))return false;out=p;return true;}
  double top=supportTopBelow(x-w/2.0,x+w/2.0,aim.y);if(std::isnan(top))return false;out={x,top-h/2.0-.01};return true;}
@@ -81,7 +81,7 @@ void Ship::tickBuild(Crew& c,double dt){J& j=c.buildJob;if(!j.is_object())return
  const V2 cc{j["c"]["x"].get<double>(),j["c"]["y"].get<double>()};
  if(c.piloting||c.tool!=type||c.buildRotation!=j["rotation"].get<int>()||dist(pos(c),cc)>8||(type=="helm"?!carried(c,"wrench"):!carried(c,type))){c.buildJob=J();return;}
  j["elapsed"]=j["elapsed"].get<double>()+dt;if(j["elapsed"].get<double>()<j["duration"].get<double>())return;J job=j;c.buildJob=J();
- if(type=="booster")return; // TODO stage 7: applyBooster
+ if(type=="booster"){applyBooster(c);return;}
  V2 aim;bool hasP=job.contains("p");if(hasP){aim={job["p"]["x"].get<double>(),job["p"]["y"].get<double>()};placingAim=&aim;}
  std::pair<int,int> cell{(int)cc.x,(int)cc.y};std::string err=validity(cell,type,c);if(!err.empty()){placingAim=nullptr;toast("Build cancelled: "+err);return;}
  commitBuild(c,cell,type,job["rotation"].get<int>());placingAim=nullptr;}
@@ -201,9 +201,9 @@ void Ship::edit(Crew& c){auto cell=cursorCell(c);V2 cv{(double)cell.first,(doubl
   if(m.ammo&&(m.ammoType.empty()?"ammo":m.ammoType)!=type){toast("Eject the existing ammo first.");return;}const int cap=turretCapacity(m.starterRC,m.kind),n=std::min(carried(c,type),cap-(int)m.ammo);
   if(n<=0){toast("Turret is full ("+std::to_string(cap)+"/"+std::to_string(cap)+").");return;}m.ammoType=type;m.ammo=m.ammo+n;takeItem(c,type,n);int left=carried(c,type);
   toast(turretDef(m.starterRC,m.kind).at("name").get<std::string>()+" loaded: "+std::to_string((int)m.ammo)+"/"+std::to_string(cap)+(left?" · "+std::to_string(left)+" left in hand":""));return;}
- if(c.tool=="pusher"){pushAt(c,c.mouse,1.0/60);return;}if(c.tool=="shredder"||c.tool=="shredder_gold"){shredAt(c,c.mouse);return;}if(c.tool=="repair"){repairAt(c,cell);return;}if(c.tool=="booster")return; // TODO stage 7: useBooster
+ if(c.tool=="pusher"){pushAt(c,localMouse(c),1.0/60);return;}if(c.tool=="shredder"||c.tool=="shredder_gold"){shredAt(c,localMouse(c));return;}if(c.tool=="repair"){repairAt(c,cell);return;}if(c.tool=="booster"){useBooster(c);return;}
  if(clicked&&clicked->type=="ejector"&&c.tool!="walk"&&c.tool!="remove")return; // TODO stage 5b: ejectCarried
- if(useBox(c,c.mouse))return;if(pickupAt(c,c.mouse))return;
+ if(useBox(c,localMouse(c)))return;if(pickupAt(c,localMouse(c)))return;
  {bool onHelm=false;for(auto [hx,hy]:helmCells())if(hx==cell.first&&hy==cell.second)onHelm=true;if(onHelm&&c.tool!="helm"){takeHelm(c);return;}}
  const Tile* target=terrainAt(cell.first,cell.second);
  if(target&&target->type=="recycler"&&c.tool!="walk"&&c.tool!="remove"&&std::find(data().types.begin(),data().types.end(),c.tool)!=data().types.end()&&!c.keys.shift){recycleCarried(c,const_cast<Tile&>(*target));return;}
@@ -213,6 +213,6 @@ void Ship::edit(Crew& c){auto cell=cursorCell(c);V2 cv{(double)cell.first,(doubl
  if(c.tool=="walk"||c.tool=="remove"){if(target&&target->type=="fabricator"&&!c.keys.shift&&c.tool=="walk"){Tile* f=const_cast<Tile*>(target);if(fabReach(c,f))openCraft(c,f);else toast("Move closer to use the fabricator.");return;}removeAt(c,cell);return;}
  beginBuild(c,buildCell(c.tool,c),c.tool);}
 void Ship::secondaryAt(Crew& c,std::pair<int,int> cell){const Tile* f=terrainAt(cell.first,cell.second);if(f&&f->type=="recycler"&&!c.slots[c.selected].empty()&&!(c.keys.shift&&c.tool=="walk")){recycleCarried(c,const_cast<Tile&>(*f));return;}
- if(c.tool=="shredder"||c.tool=="shredder_gold"){shredAt(c,c.mouse);return;}
+ if(c.tool=="shredder"||c.tool=="shredder_gold"){shredAt(c,localMouse(c));return;}
  removeAt(c,cell);}
 }

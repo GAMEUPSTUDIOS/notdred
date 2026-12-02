@@ -21,7 +21,7 @@ Zone::Zone(const std::string& zid,double sd,const J& minedList,const J& saved,co
 Zone::~Zone(){}
 bool Zone::combat()const{return val(*def,"kind","")=="combat";}
 const J& Zone::gen()const{static const J none=J::object();auto it=def->find("gen");return it!=def->end()&&it->is_object()?*it:none;}
-double Zone::random(){if(diceAt<dice.size())return dice[diceAt++];rng^=rng<<13;rng^=rng>>7;rng^=rng<<17;return (rng>>11)*(1.0/9007199254740992.0);}
+double Zone::random(){if(rngOverride)return rngOverride();if(diceAt<dice.size())return dice[diceAt++];rng^=rng<<13;rng^=rng>>7;rng^=rng<<17;return (rng>>11)*(1.0/9007199254740992.0);}
 
 // ---- Rock -----------------------------------------------------------------------------------------------------------
 // Rock collision is built per 8×8-cell chunk as a few greedy-merged rectangles (rockChunks); `rocks` holds one record
@@ -196,6 +196,9 @@ void Zone::zsPlaceShip(const std::string& sid,const ShipInfo& s){FleetShip* f=fl
 void Zone::zsForces(const std::string& sid,std::vector<ShipPush> forces,std::vector<ShipPush> impulses){FleetShip* f=fleet.get(sid);if(!f)return;f->forces=std::move(forces);f->impulses=std::move(impulses);}
 bool Zone::zsShip(const std::string& sid,ShipInfo& pose,double& kx,double& ky){FleetShip* f=fleet.get(sid);if(!f)return false;const V2 p=vv(f->body->GetPosition()),v=vv(f->body->GetLinearVelocity());
  pose.x=p.x;pose.y=p.y;pose.vx=v.x;pose.vy=v.y;kx=f->kx;ky=f->ky;f->kx=f->ky=0;return true;}
+// Loot thrown out of a ship (ejectors, hull leaks, broken tiles) joins the zone.
+void Zone::zsAddLoot(const std::string& type,double x,double y,int count,double vx,double vy,double grace){const auto& ty=data().types;if(std::find(ty.begin(),ty.end(),type)==ty.end()||!(count>0))return;
+ WorldLoot& l=addWorldLoot(type,{x,y},count,{vx,vy});l.grace=grace;}
 // Zone loot touching other loot of its type merges into one stack (cargo.js mergeTouchingCargo, over the zone's loot).
 void Zone::mergeTouchingLoot(){const int MERGE_FULL=data().raw.at("MERGE_FULL");const bool full=(++mergePass%MERGE_FULL)==0;
  if(!full){bool any=false;for(auto& i:worldLoot)if(i->body->IsAwake()){any=true;break;}if(!any)return;}

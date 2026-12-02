@@ -1,6 +1,7 @@
 #pragma once
 #include "zonegen.h"
 #include "rules.h"
+#include <functional>
 #include <memory>
 #include <unordered_set>
 // A zone: what is outside the ships — rock (cell records and greedy-merged 8×8 chunk bodies), the Freeport harbour
@@ -40,6 +41,7 @@ struct Zone{
  std::vector<Boulder> boulders;std::vector<std::unique_ptr<WorldLoot>> worldLoot;
  const MissionState* mission=nullptr;   // the schedule this zone reads (null: none running)
  std::vector<double> dice;size_t diceAt=0;uint64_t rng=0x2545f4914f6cdd1dull;
+ std::function<double()> rngOverride;   // a ship placing itself in this zone rolls its own dice (the room's Math.random)
  // mined: rock ids already gone; saved: {boulders:[…], loot:[…]} kept from before (zoneData)
  Zone(const std::string& id,double seed,const J& mined,const J& saved,const MissionState* mission);
  ~Zone();
@@ -84,6 +86,7 @@ struct Zone{
  bool zsShip(const std::string& id,ShipInfo& pose,double& kx,double& ky);
  void zsStep(double dt);
  void mergeTouchingLoot();int mergePass=0;
+ void zsAddLoot(const std::string& type,double x,double y,int count,double vx,double vy,double grace=2);
  // ---- treasure (missions.js)
  const std::vector<std::string>& treasureRanks();
  int treasureTarget()const;

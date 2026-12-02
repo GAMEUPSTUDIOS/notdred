@@ -17,7 +17,8 @@ Zone* Bus::simOf(const std::string& roomId){for(auto& [k,s]:sims)if(s->fleet.has
 // still see each other).
 std::vector<OtherShip> Bus::occupiedByShips(const Room& self,const std::string& zid){std::vector<OtherShip> out;
  for(auto& r:lastRooms){if(r.id==self.id||!r.game)continue;const J x=r.game->exterior(true);if(x["zone"]==zid){const J& e=x["ext"];out.push_back({x["x"],x["y"],{e["l"],e["r"],e["t"],e["b"]}});}}return out;}
-void Bus::hook(Room& r){Room self=r;r.game->otherShips=[this,self](){return occupiedByShips(self,self.game->zone);};}
+void Bus::hook(Room& r){Room self=r;r.game->otherShips=[this,self](){return occupiedByShips(self,self.game->zone);};r.game->roomId=r.id;r.game->mission=&mission;
+ r.game->zoneProvider=[this](const std::string& id)->Zone*{return &sim(id);};}
 // Called once per server tick with the rooms that are currently simulating.
 void Bus::step(std::vector<Room>& rooms,double dt){clock+=dt;tickNo++;lastRooms=rooms;
  // 1. Where is every ship, and which zone is it in?

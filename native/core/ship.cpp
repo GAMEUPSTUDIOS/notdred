@@ -22,7 +22,12 @@ Keys Keys::from(const J& k){Keys o;if(!k.is_object())return o;auto b=[&](const c
 Ship::Ship(const J& saved){load(saved);}
 void Ship::load(const J& saved){
  {const std::string z=saved.is_object()?val(saved,"zone",""):"";zone=data().zones.contains(z)?z:data().startZone;}
- docked=Dock();shipStatic=false;shipVel={0,0};shipMass=0;shipDamping=.15;undockCooldown=0;
+ docked=Dock();shipStatic=false;shipVel={0,0};shipMass=0;shipDamping=.15;undockCooldown=0;mergePass=0;
+ {auto num=[&](const char* k)->double{return saved.is_object()&&saved.contains(k)&&saved[k].is_number()?saved[k].get<double>():0;};
+  hullHP=J::object();brokenHull.clear();shipName=cleanShipName(saved.is_object()?val(saved,"name",""):"");
+  if(shipName.empty()){const J& P=data().raw.at("SHIP_NAME_PARTS");const J& a=P[0];const J& b=P[1];std::string x=a[(size_t)std::floor(random()*a.size())];shipName=x+" "+b[(size_t)std::floor(random()*b.size())].get<std::string>();}
+  shipScore=(int)std::max(0.0,std::min(999999.0,std::floor(num("score"))));renameIn=clamp(num("renameIn"),0,data().raw.at("RENAME_COOLDOWN_SECONDS").get<double>());
+  lastShieldHit=-99;boosterLeft=std::max(0.0,num("boosterLeft"));boosterTotal=num("boosterTotal")?num("boosterTotal"):data().shields.at("boosterChargeSeconds").get<double>();}
  if(saved.is_object()&&saved.contains("bounds")&&saved["bounds"].is_object()){const J& b=saved["bounds"];bounds.l=val(b,"l",-5);bounds.r=val(b,"r",5);bounds.t=val(b,"t",-4);bounds.b=val(b,"b",3);}
  b2BodyDef d;interior=inside->w.CreateBody(&d);
  rebuildShell();
@@ -111,6 +116,9 @@ void Ship::load(const J& saved){
  // Ejectors were tiles once: each becomes the hull attachment on the wall it faced (or drops as an item).
  {std::vector<std::string> ej;for(auto& [k,t]:terrain)if(t.type=="ejector")ej.push_back(k);for(auto& k:ej){Tile* t=terrain.get(k);V2 c{t->x,t->y};int r=t->rotation;if(r==0)c.y=bounds.t;else if(r==1)c.x=bounds.r;else if(r==2)c.y=bounds.b;else c.x=bounds.l;
    V2 at{t->x,t->y};if(t->f){interior->DestroyFixture(t->f);skinDirty=true;}terrain.erase(k);Mount m;if(mountAt(c,"ejector",m)&&mountValid(m))mounts.push_back(m);else scatter("ejector",1,at);}}
+ {const double max=maxHP();const bool has=saved.is_object()&&saved.contains("shipHP")&&saved["shipHP"].is_number();const double hp=has?saved["shipHP"].get<double>():0;
+  const double sch=saved.is_object()&&saved.contains("schema")&&saved["schema"].is_number()?saved["schema"].get<double>():0;
+  shipHP=!has?max:sch<22?clamp(hp,0,100)/100*max:clamp(hp,0,max);}
  arriveInZone();
 }
 Ship::~Ship(){}
@@ -270,11 +278,11 @@ void Ship::clampToLadder(Crew& c){if(!c.climbing)return;double lo=1e18,hi=-1e18;
  if(!any)return;V2 p=vv(c.body->GetPosition());double y=clamp(p.y,lo-1.13,hi+.4);if(y!=p.y){setTransform(c.body,{c.ladderX,y});setVel(c.body,{0,0});}}
 // One tick (game.js step + room-runtime serverCrewStep/serverCrewAfterStep), the parts ported so far.
 void Ship::tick(double dt){clock+=dt;
- syncMachines();mergeTouchingCargo();tickHullLeaks();/* TODO stage 7: tickZone, tickEjectors */tickRecyclers(dt);tickTrashDecay(dt);updateShipMass();/* TODO stage 7: tickShields */tickFabricators(dt);tickPushers(dt);tickLoaders(dt);
+ syncMachines();mergeTouchingCargo();tickHullLeaks();tickZone(dt);/* TODO stage 7: tickEjectors */tickRecyclers(dt);tickTrashDecay(dt);updateShipMass();tickShields(dt);tickFabricators(dt);tickPushers(dt);tickLoaders(dt);
  for(auto& e:effects)e["life"]=e["life"].get<double>()-dt;{J kept=J::array();for(auto& e:effects)if(e["life"].get<double>()>0)kept.push_back(e);effects=kept;}
  undockCooldown=std::max(0.0,undockCooldown-dt);for(auto& m:mounts)m.active=0;
  for(auto& [id,c]:crew){actor=&c;c.inputAge+=dt;if(c.inputAge>.5){c.keys=Keys();c.pusherHeld=false;}c.ladderCooldown=std::max(0.0,c.ladderCooldown-dt);
-  if(c.sandbox&&c.buildJob.is_object())c.buildJob["elapsed"]=c.buildJob["duration"];tickBuild(c,dt);if(c.pusherHeld&&c.tool=="pusher"&&!c.piloting)pushAt(c,c.mouse,dt);stepController(c,dt);}actor=nullptr;
+  if(c.sandbox&&c.buildJob.is_object())c.buildJob["elapsed"]=c.buildJob["duration"];tickBuild(c,dt);if(c.pusherHeld&&c.tool=="pusher"&&!c.piloting)pushAt(c,localMouse(c),dt);stepController(c,dt);}actor=nullptr;
  if(val(zoneDefHere(),"kind","")=="safe")checkDock();
  syncSkin();inside->step(dt);tickSafeguards(dt);
  const double maxSpeed=data().raw.at("SAFETY").at("maxCrewSpeed").get<double>();
@@ -297,7 +305,8 @@ void Ship::command(const std::string& id,const J& msg){Crew* m=crew.get(id);if(!
  if(!allowed()){if(a!="input")toast(a=="rename"||a=="door"||a=="spawnrank"?"Only the captain can do that.":"Guests cannot do that here — ask the captain to make you crew.");actor=nullptr;return;}
  auto vec=[&](const char* k,V2& out){auto it=msg.find(k);if(it==msg.end()||!it->is_object())return false;auto x=it->find("x"),y=it->find("y");if(x==it->end()||y==it->end()||!x->is_number()||!y->is_number())return false;
   double X=x->get<double>(),Y=y->get<double>();if(!std::isfinite(X)||!std::isfinite(Y)||std::fabs(X)>=10000||std::fabs(Y)>=10000)return false;out={X,Y};return true;};
- V2 aim;if(vec("aim",aim)){m->mouse=aim-shipPos;m->mouseActive=true;}if(vec("local",aim)){m->mouse=aim;m->mouseActive=true;}
+ // the aim is kept in world coordinates, as the JavaScript kept it (a held tool on a moving ship sweeps over its tiles)
+ V2 aim;if(vec("aim",aim)){m->mouse=aim;m->mouseActive=true;}if(vec("local",aim)){m->mouse={aim.x+shipPos.x,aim.y+shipPos.y};m->mouseActive=true;}
  auto flagOf=[&](const char* k){auto it=msg.find(k);return it!=msg.end()&&((it->is_boolean()&&it->get<bool>())||(it->is_number()&&it->get<double>()!=0)||(it->is_string()&&!it->get_ref<const std::string&>().empty())||it->is_object()||it->is_array());};
  auto intOf=[&](const char* k,int& out){auto it=msg.find(k);if(it==msg.end()||!it->is_number()||!isInt(*it))return false;out=(int)it->get<double>();return true;};
  // edit / remove / rotate need the target within reach and in sight (a booster is used on yourself)
@@ -311,12 +320,17 @@ void Ship::command(const std::string& id,const J& msg){Crew* m=crew.get(id);if(!
  else if(a=="rotate")rotateSelection(*m);
  else if(a=="helm")m->tool="helm";
  else if(a=="recover")recover(*m);
+ else if(a=="portal")usePortal(*m);
  else if(a=="select"){int n;if(intOf("slot",n)&&n>=0&&n<5)selectSlot(*m,n);}
  else if(a=="drop")dropItem(*m,flagOf("half"));
  else if(a=="moveStack"){int f,t;if(intOf("from",f)&&intOf("to",t)&&f>=0&&f<5&&t>=0&&t<5)moveStack(*m,f,t,flagOf("half"));}
  else if(a=="dev"&&m->admin){const std::string op=msg.contains("op")&&msg["op"].is_string()?msg["op"].get<std::string>():"";
   if(op=="noclip"){m->noclip=!m->noclip;toast(std::string("Noclip ")+(m->noclip?"on: WASD/Space fly through anything, Shift for speed.":"off."));}
   else if(op=="sandbox"){m->sandbox=!m->sandbox;toast(std::string("Sandbox build mode ")+(m->sandbox?"on: building is instant and uses no items.":"off."));}
+  else if(op=="shipnoclip"){shipNoclip=!shipNoclip;toast(std::string("Ship noclip ")+(shipNoclip?"on: the ship passes through rocks, bots and other ships.":"off."));}
+  else if(data().zones.contains(op)){zone=op;arrive("entry");}
+  else if(op=="damage"){V2 o{0,0};damageShip(maxHP()*.25,o,nullptr,nullptr);}
+  else if(op=="heal")shipHP=maxHP();
   else if(op=="give"&&msg.contains("item")&&msg["item"].is_string()){std::string item=msg["item"];const auto& ty=data().types;if(std::find(ty.begin(),ty.end(),item)!=ty.end()){
    double c=msg.contains("count")&&msg["count"].is_number()?std::floor(msg["count"].get<double>()):0;int n=(int)clamp(c&&std::isfinite(c)?c:1,1,512);giveItem(*m,item,n);}}}
  else if(a=="craft"){int n;J item=msg.contains("item")?msg["item"]:J();if(item.is_string()&&!recipeNeeds(item.get<std::string>()).is_null()&&intOf("count",n)&&n>=1&&n<=8){Tile* f=fabFor(*m,msg);if(f){m->activeFab=f->id;craft(*m,item,n);}}}

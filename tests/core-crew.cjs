@@ -46,7 +46,7 @@ const keysAt=(segs,i)=>{let t=0;for(const [n,k] of segs){if(i<t+n)return k;t+=n;
   const jsTrace=[];for(let i=0;i<ticks;i++){for(const c of crews)g.command(c.uid,{action:'input',keys:K(keysAt(c.segs,i))});g.tick(1/60);
    jsTrace.push(JSON.parse(g.run(`JSON.stringify(${JSON.stringify(crews.map(c=>c.uid))}.map(id=>{bindCrew(id);const p=player.getPosition(),o=[p.x,p.y,climbing];storeCrew();return o;}))`)));}
   g.dispose?.();
-  for(const [name,core] of [['native',native],['wasm',wasm]]){const {ship}=core.call({op:'ship.new',saved:JSON.parse(JSON.stringify(saved))});
+  for(const [name,core] of (process.env.NATIVE_ONLY?[['native',native]]:[['native',native],['wasm',wasm]])){const {ship}=core.call({op:'ship.new',saved:JSON.parse(JSON.stringify(saved))});
    for(const c of crews){core.call({op:'ship.join',ship,uid:c.uid,name:c.uid.toUpperCase(),rank:'captain'});core.call({op:'ship.place',ship,uid:c.uid,x:c.start.x,y:c.start.y});}
    const tr=[];for(let i=0;i<ticks;i++){for(const c of crews)core.call({op:'ship.input',ship,uid:c.uid,keys:K(keysAt(c.segs,i))});const st=core.call({op:'ship.tick',ship,n:1,trace:true}).trace[0];tr.push(crews.map(c=>{const m=st.find(x=>x.id===c.uid);return [m.p.x,m.p.y,m.climbing];}));}
    core.call({op:'ship.dispose',ship});
