@@ -23,7 +23,10 @@ struct Tile{std::string type,id;double x=0,y=0;int rotation=0;b2Fixture* f=nullp
 // A hull attachment (thruster, turret, starter thruster/RC, ejector, turret controller): its side and first tile.
 struct Mount{std::string type,kind,side,ammoType="ammo";J burnKind;bool starterRC=false,hasThrust=false;double active=0;V2 thrustDirection;int at=0,rotation=0;double hp=100,fuelItems=0,explosiveItems=0,burnRemaining=0,ammo=0;J extra=J::object();
  // turret state while firing (combat.js): reload, a wave's delayed shot, a burst under way, recoil and aim for drawing
- double reload=0,waveIn=0,recoilUntil=0,aimAngle=0,burstLeft=0,burstTimer=0,cooldown=0,flash=0;bool waving=false,aimed=false;V2 waveAim,burstDir;};
+ double reload=0,waveIn=0,recoilUntil=0,aimAngle=0,burstLeft=0,burstTimer=0,cooldown=0,flash=0;bool waving=false,aimed=false;V2 waveAim,burstDir;
+ // The JavaScript mount object's own keys, in order (what a page's snapshot record of it holds): the saved record's
+ // (less rotation) or mountAt's, then each field the game has set since (noteMountKeys).
+ std::vector<std::string> keys;J savedRaw=J::object();bool hasActive=false,hasReload=false,hasWave=false,hasRecoil=false,hasBurst=false;};
 struct Keys{bool w=false,a=false,s=false,d=false,up=false,down=false,left=false,right=false,space=false,shift=false;
  static Keys from(const J& k);bool moveRight()const{return d||right;}bool moveLeft()const{return a||left;}bool upKey()const{return w||up;}bool downKey()const{return s||down;}};
 struct Crew{std::string id,name,rank="guest";b2Body* body=nullptr;Keys keys;bool climbing=false,piloting=false,jumpWas=false,grounded=false,noclip=false,admin=false,sandbox=false;
@@ -33,9 +36,16 @@ struct Crew{std::string id,name,rank="guest";b2Body* body=nullptr;Keys keys;bool
  V2 mouse{0,0};bool mouseActive=true;   // the aim, in ship coordinates
  int buildRotation=0;J buildJob;bool pusherPull=false,pusherHeld=false;std::string activeFab;
  J pusherVisual;double shredReady=0;
- std::vector<std::string> notices;};
+ std::vector<std::string> notices;
+ // what this member's page was last sent (room-runtime snapshotOwn): lists by id, tiles, machines and turrets, mined rock
+ struct Sent{bool has=false;std::string scope;std::vector<std::string> ids;std::unordered_map<std::string,std::string> map;};
+ Sent itemsSent,lootSent;   // Sent.ids: the Map's keys, in order
+long itemsPass=0,lootPass=0;
+ bool blocksHas=false;std::string blocksSent;struct ListSent{bool has=false;std::string keys;std::vector<std::string> json;};ListSent terrainSent,mountsSent;
+ bool minedHas=false;std::string minedZone;double minedSeed=0;size_t minedCount=0;};
 // A loose stack aboard (cargo.js spawnItem).
-struct Item{std::string type;b2Body* body=nullptr;int count=1;double grace=0,stuck=0;J intakeFrom;long nid=0;bool taken=false;};
+struct Item{std::string type;b2Body* body=nullptr;int count=1;double grace=0,stuck=0;J intakeFrom=J(J::value_t::discarded);   // discarded: never set (JavaScript undefined)
+ long nid=0;bool taken=false;};
 // An expando box (cargo.js spawnBox): one item type, grows a quarter tile per 64 items.
 struct Box{b2Body* body=nullptr;b2Fixture* fixture=nullptr;double size=2;J materials=J::object();};
 struct Ship{
@@ -203,7 +213,7 @@ struct Ship{
  void arrive(const std::string& arrival);
  void travelZone(Crew& c,std::string to,std::string arrival);
  void usePortal(Crew& c);
- bool returnToFreeport(const std::string& reason);
+ bool returnToFreeport(const std::string& reason);bool towHome(const std::string& reason);
  void missionSendHome();
  void tickReturn(double dt);
  void tickMissions(double dt);
@@ -244,6 +254,36 @@ struct Ship{
  J zoneDamage(double amount,V2 lp,const V2* dir);
  J pvpHit(double amount,V2 lp,V2 dir,const std::string& ammo,const std::string& shooter);
  void tickBooster(double dt);void tickShields(double dt);void useBooster(Crew& c);void applyBooster(Crew& c);
+ // ---- the room (room-runtime.js): durable state, snapshots for pages, the view other ships get, moving shards
+ J missionState;                   // the ship's own copy of the mission schedule (saved with it; the bus runs the real one)
+ J zoneData=J::object();          // per zone visited: its seed, mined rock, regeneration timers (saved with the ship)
+ std::function<const ZoneRecord*(const std::string&)> authoritative;   // the bus's record of a combat zone
+ std::string boundId;              // the crew member the JavaScript room had bound last (its globals: slots, player…)
+ J zoneSnapshotCache;std::function<J()> zoneSnapshot;   // this ship's zone, as pages see it (zsSnapshot, once a tick)
+ int botPass=0;
+ Crew* bound();
+ void noteMountKeys();J mountRecord(const Mount& m)const;
+ // setupZone's bookkeeping of zoneData[zone]. initial: as initialize ran it, before room-runtime.js was loaded (the
+ // bots table is laid out; the save's zone loot came into the room's own copy of the zone, which room-runtime.js then
+ // emptied); zoneUnwrapped: as serverRegenerate runs it (without room-runtime's wrapper).
+ void syncZoneData(bool initial=false);bool zoneUnwrapped=false;
+ void tickBotRespawnData(double dt);   // tickBotRespawn on the room's own bots table
+ J& snapshotZoneData();            // zones.js snapshotZone: this zone's record as it stands
+ void changeZone(const std::string& to){snapshotZoneData();zone=to;}
+ void refreshTreasureData();       // refreshTreasure's record of how much treasure the zone holds
+ bool remoteMined(const std::string& rockId);void setRegenTimer(double t,double reset);
+ std::function<void(const J&)> zoneEvent;   // what the room asks of the bus (regenRequest, missionStart, endmission, treasure, sunk)
+ void regenerateZone();void serverRegenerate(double seed);
+ // The room's own copy of the zone's boulders (a room never steps its copy of a combat zone, so they stay where the
+ // zone was decorated): worked out when first needed, from what setupZone decorated with.
+ J localBoulders=J::array();bool localBouldersDue=false;double lbSeed=0;J lbMined,lbSaved;std::string lbZone;
+ J fullState();                    // game.js state()
+ J durableState();J migrationState();void adoptState(const J& o);
+ J exteriorLayout();J exteriorMachines();J exteriorLive();J exteriorCrew();
+ struct Shared{std::string json;J zone,mined;double seed=0;J blocks;std::string blocksJSON;struct L{J list;bool keyed=false;std::string keys;std::vector<std::string> json;};L terrain,mounts;
+  struct Recs{J recs=J::array();std::vector<std::string> json;};Recs items,loot;};
+ Shared snapshotShared();J snapshotOwn(const std::string& id,const Shared& sh);J snapshot(const std::string& id);J snapshotPass(const std::vector<std::string>& ids);
+ bool renameShip(const std::string& name);void setName(const std::string& name);
  // commands (room-runtime command): the parts ported so far
  void command(const std::string& id,const J& msg);
  Tile* fabFor(Crew& m,const J& msg);

@@ -30,4 +30,13 @@ std::string jsNum(double v);
 // +v.toFixed(digits) (|v| < 1e21): rounded on the exact decimal value, halves away from zero as JavaScript does (the C
 // library rounds exact halves to even); -0 comes back as 0, as JSON.stringify writes it.
 double jsFixed(double v,int digits);
+// JSON.stringify(v): keys in order, numbers as JavaScript writes them, non-finite numbers as null. round: the rooms'
+// A discarded value stands for JavaScript's undefined: an object key holding it is left out (and keeps its place, should
+// it be set again), an array entry is written null. roundReplacer (non-integers to the nearest thousandth, Math.round(v*1000)/1000).
+std::string jsJSON(const J& v,bool round=false);
+// ZONES[id]?.mission is truthy
+inline bool zoneIsMission(const std::string& id){const J& d=zoneDef(id);if(!d.contains("mission"))return false;const J& m=d["mission"];return !(m.is_null()||(m.is_boolean()&&!m.get<bool>())||(m.is_number()&&m.get<double>()==0)||(m.is_string()&&m.get<std::string>().empty()));}
+inline J jsUndefined(){return J(J::value_t::discarded);}
+inline J jsPlain(const J& v){return J::parse(jsJSON(v));}   // JSON.parse(JSON.stringify(v))
+void jsJSONTo(std::string& out,const J& v,bool round=false);
 }

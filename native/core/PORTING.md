@@ -43,7 +43,8 @@ both core builds, and compares results: exactly for rules, within stated toleran
 | 7b-1 | the ship's side of combat: shields (regeneration, boosters), critical hits walking to the first tile, tiles breaking off as zone loot, the hull shrinking, cargo knocked about or blown out, piercing rounds; the tow home, portals, dev travel, spawning in a Freeport | tests/core-damage.cjs | done (exact; positions after loot heaps burst are chaotic) |
 | 7b-2 | turrets (RC fire in waves, controllers, manned burst/auto turrets), rounds in the zone (gravity, flak, ricochets, mining, boulders, bots, PvP with critical hulls), bots (spawning, hunting, volleys, rammers, seekers), bot rounds | tests/core-combat.cjs | done (positions identical; zone dice scripted) |
 | 7b-3 | ejectors (stacks thrown into the zone) and hatches (zone loot drawn back in) | tests/core-combat.cjs | done |
-| 8 | room orchestration: crew joining and leaving, ranks, every command, durable state and the save codec, snapshots and deltas (same wire format), the zone bus's schedule (missions, regeneration, wars, events), zone snapshots and dev ops | | next |
+| 8a | the room (room.cpp): state(), durableState(), migrationState()/adoptState(), snapshots one-off and per pass (shared part, each member's own part, item/loot/tile/turret deltas, compact bots), what other ships see (layout, machines, live view, crew), the ship's record of its zones (seeds, mined rock, regeneration timers, treasure, the room's own copy of the boulders, the bots table), renaming; the zone's snapshot (zsSnapshot); the bus's mission schedule, regeneration (zsRegenerate, serverRegenerate) and room events (regenRequest, missionStart, endmission, treasure) | tests/core-room.cjs | done (numbers within float rounding) |
+| 8b | the bus's views and wars: others()/liveFor()/far()/watched(), the war record (warHit, warSunk, warReset, warFor), zoneRecords and saving, the zone's dev ops (zsDev), the save codec | | next |
 | 9 | server on the core (all server tests pass), page prediction on the WebAssembly core | | |
 
 ## Where physics can't match bit for bit
@@ -91,6 +92,13 @@ totals, counts and logic everywhere.
   merges touching stacks as the rule intends.
 - Docking takes the first dock piece found touching; when a hull touches two at once, the JavaScript took whichever
   contact planck listed first.
+
+- An old save's bots table with dead entries: the JavaScript room brought them back in its own copy of the zone, at a
+  random spot (Math.random), and recorded that copy ({dead:false,bot:{hp,x,y}}); the core records {dead:false}. The
+  zone's real bots are unaffected either way.
+- A page's snapshot record of a turret or thruster carries the JavaScript object's keys (saved keys, then each field
+  the game set since); fields first set in the same tick may come in another order (JSON key order only).
+- bounds and helm are written {l,r,t,b} and {x,y,rotation} whatever key order the save had.
 
 ## Notes
 - `extra` (a tile's JavaScript fields) is an insertion-ordered object stored in a vector: adding a key moves the

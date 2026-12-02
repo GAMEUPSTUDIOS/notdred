@@ -12,6 +12,19 @@ std::string jsNum(double v){
  else if(-6<n&&n<=0){out+="0.";out.append(-n,'0');out+=digits;}
  else{out+=digits.substr(0,1);if(k>1)out+="."+digits.substr(1);const int e=n-1;out+=e<0?"e-":"e+";out+=std::to_string(std::abs(e));}
  return out;}
+static void jsonString(std::string& o,const std::string& s){o+='"';for(unsigned char c:s){switch(c){case '"':o+="\\\"";break;case '\\':o+="\\\\";break;case '\b':o+="\\b";break;case '\f':o+="\\f";break;case '\n':o+="\\n";break;case '\r':o+="\\r";break;case '\t':o+="\\t";break;
+ default:if(c<0x20){char b[8];std::snprintf(b,sizeof b,"\\u%04x",c);o+=b;}else o+=(char)c;}}o+='"';}
+// the rooms' roundReplacer: Math.round(v*1000)/1000
+static double thousandth(double d){const double k=d*1000;double r=std::ceil(k);if(r-0.5>k)r-=1.0;return r/1000;}
+void jsJSONTo(std::string& o,const J& v,bool round){switch(v.type()){
+ case J::value_t::null:o+="null";break;case J::value_t::boolean:o+=v.get<bool>()?"true":"false";break;
+ case J::value_t::number_integer:o+=std::to_string(v.get<long long>());break;case J::value_t::number_unsigned:o+=std::to_string(v.get<unsigned long long>());break;
+ case J::value_t::number_float:{double d=v.get<double>();if(!std::isfinite(d)){o+="null";break;}if(round&&d!=std::floor(d))d=thousandth(d);o+=jsNum(d);break;}
+ case J::value_t::string:jsonString(o,v.get_ref<const std::string&>());break;
+ case J::value_t::array:{o+='[';bool first=true;for(auto& e:v){if(!first)o+=',';first=false;jsJSONTo(o,e,round);}o+=']';break;}
+ case J::value_t::object:{o+='{';bool first=true;for(auto& [k,e]:v.items()){if(e.is_discarded())continue;if(!first)o+=',';first=false;jsonString(o,k);o+=':';jsJSONTo(o,e,round);}o+='}';break;}
+ default:o+="null";}}
+std::string jsJSON(const J& v,bool round){std::string o;jsJSONTo(o,v,round);return o;}
 double jsFixed(double v,int f){if(!std::isfinite(v))return v;
  // the exact decimal digits (60 more than kept: no double near a rounding boundary has that many nines or zeros there)
  char buf[512];std::snprintf(buf,sizeof buf,"%.*f",f+60,std::fabs(v));const std::string s=buf;const size_t dot=s.find('.');

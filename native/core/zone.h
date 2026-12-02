@@ -17,8 +17,11 @@ double finchNoise(double x,double y);
 struct ShipExt{double l=-5.5,r=5.5,t=-4.5,b=3.5;};
 // Another ship in the zone, as arrivals see it (occupiedByShips).
 struct OtherShip{double x=0,y=0;ShipExt ext;};
+// The bus's record of a combat zone (zone-bus.cjs zones): its seed, mined rock, regeneration timers.
+struct ZoneRecord{std::string id;double seed=0;std::vector<std::string> mined;std::unordered_set<std::string> minedSet;int total=0;double regenIn=NAN,resetIn=NAN,mineable=0;};
 // The server-wide mission schedule (the zone bus keeps it; missions.js reads it).
-struct MissionState{std::string active;double endsIn=0,nextIn=0,elapsed=0,cleared=0;int index=0;bool clearedOut=false;};
+struct MissionState{std::string active;double endsIn=0,nextIn=0,elapsed=0,cleared=0;int index=0;bool clearedOut=false,hasCleared=false,hasClearedOut=false;
+ J toJSON()const{J o={{"active",active.empty()?J():J(active)},{"endsIn",endsIn},{"nextIn",nextIn},{"elapsed",elapsed},{"index",index}};if(hasCleared)o["cleared"]=cleared;if(hasClearedOut)o["clearedOut"]=clearedOut;return o;}};
 struct Rock{std::string id,chunk,kind;double x=0,y=0,hp=0,maxhp=0;bool ore=false;};
 struct RockChunk{std::unordered_set<std::string> cells;b2Body* body=nullptr;bool dirty=false;};
 struct Portal{std::string to;double x=0,y=0;bool mission=false;};
@@ -87,6 +90,7 @@ struct Zone{
  WorldLoot& addWorldLoot(const std::string& type,V2 p,int count,V2 velocity);
  Boulder& addBoulder(const std::string& id,V2 p,double a,double r);
  J boulderState(bool all);
+ J rockHealth();J zsSnapshot();int zsSnapN=0;long zsLootSeq=0;long snapTick=-1;J snap;   // what pages see of the zone (zone-runtime.js zsSnapshot)
  struct Exposed{Rock* r;V2 open;int dx,dy;};
  std::vector<Exposed> exposedRocks();
  // ---- the fleet (server/zone-runtime.js): every ship's hull in this zone
@@ -100,6 +104,7 @@ struct Zone{
  void zsForces(const std::string& id,std::vector<ShipPush> forces,std::vector<ShipPush> impulses);
  bool zsShip(const std::string& id,ShipInfo& pose,double& kx,double& ky);
  void zsStep(double dt);
+ void zsRegenerate(double seed);   // a new layout: every ship in the zone kept where it is
  void mergeTouchingLoot();int mergePass=0;
  std::vector<Shot> shots;
  void zsFire(const std::string& id,const std::vector<Shot>& list);

@@ -8,7 +8,8 @@ static bool among(const J& list,const std::string& v){for(auto& x:list)if(x.is_s
 static std::string fabKindOf(const Tile& t){auto it=t.extra.find("kind");if(it!=t.extra.end()&&it->is_string()&&D("FABRICATORS").contains(it->get<std::string>()))return it->get<std::string>();return "legacy";}
 void Ship::addScore(double n){if(std::isfinite(n)&&n>0)shipScore=(int)std::min(999999.0,shipScore+jsRound(n));}
 Ship::Hit Ship::hitAtCell(int x,int y){Hit h;if(Block* b=blocks.get(key(x,y))){h.b=b;h.key=key(x,y);return h;}if(const Tile* t=terrainAt(x,y)){for(auto& [k,v]:terrain)if(&v==t){h.t=&v;h.key=k;break;}}return h;}
-Crew* Ship::boundCrew(){Crew* last=nullptr;for(auto& [id,c]:crew)last=&c;return last;}
+// The crew member the JavaScript room had bound (its globals: slots, player…): the last to act, else the last stepped.
+Crew* Ship::boundCrew(){if(Crew* c=crew.get(boundId))return c;Crew* last=nullptr;for(auto& [id,c]:crew)last=&c;return last;}
 void Ship::effectAt(double x,double y,const std::string& color,const std::string& label){Crew* c=boundCrew();if(c){actionEffect(x,y,color,label,*c);return;}
  const V2 f=vv(spare->GetPosition());effects.push_back({{"x",x},{"y",y},{"w",1},{"h",1},{"life",.5},{"color",color},{"label",label},{"from",{{"x",f.x+.3},{"y",f.y-.2}}}});}
 // Loot thrown out of a ship (broken tiles, blown-out cargo, ejectors) joins the zone's world (zsAddLoot, 2 s grace).

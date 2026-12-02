@@ -88,6 +88,16 @@ static J shipOp(const std::string& op,const J& q){
  if(op=="ship.tick"){int n=std::max(1,std::min(100000,(int)num(q,"n",1)));double dt=clamp(num(q,"dt",1.0/60),0,1.0/15);J trace=J::array();bool tr=flag(q,"trace");
   for(int i=0;i<n;i++){s.tick(dt);if(tr)trace.push_back(s.crewState());}return tr?J({{"trace",trace}}):J({{"ok",true}});}
  if(op=="ship.crew")return {{"crew",s.crewState()}};
+ // the room (room-runtime.js): state, durableState, migrationState/adoptState, snapshots, what other ships see, names
+ if(op=="ship.room"){const std::string fn=str(field(q,"fn"));const J a=field(q,"args",J::array());auto arg=[&](size_t i){return i<a.size()?a[i]:J();};
+  if(fn=="state")return {{"result",s.fullState()}};if(fn=="durableState")return {{"result",s.durableState()}};if(fn=="migrationState")return {{"result",s.migrationState()}};
+  if(fn=="adoptState"){s.adoptState(arg(0));return {{"ok",true}};}
+  if(fn=="snapshot")return {{"result",s.snapshot(str(arg(0)))}};
+  if(fn=="snapshotPass"){std::vector<std::string> ids;if(arg(0).is_array())for(auto& x:arg(0))ids.push_back(str(x));return {{"result",s.snapshotPass(ids)}};}
+  if(fn=="exteriorLayout")return {{"result",s.exteriorLayout()}};if(fn=="exteriorMachines")return {{"result",s.exteriorMachines()}};if(fn=="exteriorLive")return {{"result",s.exteriorLive()}};if(fn=="exteriorCrew")return {{"result",s.exteriorCrew()}};
+  if(fn=="renameShip")return {{"result",s.renameShip(str(arg(0)))}};if(fn=="setName"){s.setName(str(arg(0)));return {{"ok",true}};}
+  if(fn=="setRegenTimer"){auto n=[&](size_t i){return arg(i).is_number()?arg(i).get<double>():NAN;};s.setRegenTimer(n(0),n(1));return {{"ok",true}};}
+  fail("unknown room function "+fn);}
  fail("unknown op "+op);return J();}
 // ---- Zones (tests drive them directly until the zone sim and rooms move into the core) ------------------------------
 struct ZoneRec{std::unique_ptr<MissionState> mission=std::make_unique<MissionState>();std::unique_ptr<Zone> zone;};
@@ -103,7 +113,7 @@ static J fixturesOf(b2Body* b){J out=J::array();if(!b)return out;for(b2Fixture* 
 struct BusRec{std::unique_ptr<Bus> bus=std::make_unique<Bus>();std::vector<Room> rooms;std::vector<int> shipIds;};
 static std::unordered_map<int,BusRec> buses;static int nextBus=1;
 static J busOp(const std::string& op,const J& q){
- if(op=="bus.new"){const int id=nextBus++;buses[id];return {{"bus",id}};}
+ if(op=="bus.new"){const int id=nextBus++;auto& B=buses[id];if(q.contains("random")&&q["random"].is_number()){const double r=q["random"].get<double>();B.bus->random=[r]{return r;};}else if(q.contains("random")&&q["random"].is_array()&&!q["random"].empty()){std::vector<double> l;for(auto& v:q["random"])l.push_back(v.is_number()?v.get<double>():0);auto k=std::make_shared<size_t>(0);B.bus->random=[l,k]{return l[(*k)++%l.size()];};}if(q.contains("authority")&&q["authority"].is_boolean())B.bus->authority=q["authority"].get<bool>();return {{"bus",id}};}
  auto it=buses.find((int)num(q,"bus",0));if(it==buses.end())fail("no such bus");BusRec& B=it->second;
  if(op=="bus.dispose"){buses.erase(it);return {{"ok",true}};}
  if(op=="bus.add"){auto s=ships.find((int)num(q,"ship",0));if(s==ships.end())fail("no such ship");Room r{str(field(q,"id")),str(field(q,"name")),s->second.get()};B.rooms.push_back(r);B.shipIds.push_back(s->first);B.bus->hook(B.rooms.back());return {{"ok",true}};}
@@ -183,7 +193,10 @@ static J dispatch(const J& q){const std::string op=str(field(q,"op",J("")));
  if(op=="zone.generate"){ZoneGrid g=generateZone(num(q,"seed",0),field(q,"opts",J::object()));return g.toJSON(true);}
  fail("unknown op "+op);return J();}
 // Replies are written as JSON.stringify would: -0 is 0 (and NaN/Infinity are null, as nlohmann already does).
-static void jsonLike(J& v){if(v.is_number_float()){if(v.get<double>()==0)v=0.0;}else if(v.is_structured())for(auto& e:v)jsonLike(e);}
+// Replies read as JSON.stringify would write them: -0 as 0, undefined (a discarded value) left out of objects and null in arrays.
+static void jsonLike(J& v){if(v.is_number_float()){if(v.get<double>()==0)v=0.0;}
+ else if(v.is_object()){std::vector<std::string> gone;for(auto& [k,e]:v.items())if(e.is_discarded())gone.push_back(k);for(auto& k:gone)v.erase(k);for(auto& e:v)jsonLike(e);}
+ else if(v.is_array())for(auto& e:v){if(e.is_discarded())e=nullptr;else jsonLike(e);}}
 static std::string reply(J v){jsonLike(v);return v.dump(-1,' ',false,J::error_handler_t::replace);}
 std::string call(const std::string& request){
  J q=J::parse(request,nullptr,false);if(q.is_discarded()||!q.is_object())return R"({"error":"request is not a JSON object"})";

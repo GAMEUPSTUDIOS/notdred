@@ -5,13 +5,15 @@
 // worlds, hands over thrust, steps each world and gives every ship back its pose. Stage 7 ports the movement; mission
 // schedule, regeneration, wars and events follow with the room orchestration (stage 8).
 namespace nd {
-struct ZoneRecord{std::string id;double seed=0;std::vector<std::string> mined;std::unordered_set<std::string> minedSet;int total=0;double regenIn=NAN,resetIn=NAN;};
 struct Room{std::string id,name;Ship* game=nullptr;};
 struct Bus{
  OMap<std::string,ZoneRecord> zones;
  OMap<std::string,std::unique_ptr<Zone>> sims;
  MissionState mission;double clock=0;long tickNo=0;
  std::vector<Room> lastRooms;
+ bool authority=true;                          // this bus runs the server-wide mission schedule
+ std::function<double()> random;               // regeneration seeds (zone-bus.cjs random, Math.random by default)
+ std::vector<std::pair<std::string,J>> queue;  // events the rooms asked for (zoneEvent), applied in the next step
  Bus();
  ZoneRecord fresh(const std::string& id,double seed);
  ZoneRecord* zone(const std::string& id);
@@ -22,5 +24,9 @@ struct Bus{
  Room* roomById(const std::string& id);
  void wire(Zone& s);
  void step(std::vector<Room>& rooms,double dt);
+ void regenerate(const std::string& id,std::vector<std::pair<Room*,J>>* ext);
+ void startMission(std::string id,std::vector<std::pair<Room*,J>>* ext);
+ void broadcast(std::vector<std::pair<Room*,J>>* ext,const std::string& text);
+ std::vector<std::pair<Room*,J>> lastExteriors;
 };
 }

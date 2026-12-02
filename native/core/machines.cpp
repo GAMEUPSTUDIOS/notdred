@@ -12,7 +12,8 @@ const Mount* Ship::mountHit(V2 c)const{for(auto& m:mounts){V2 p=mountPoint(m);co
   if(std::fabs(c.x-p.x)<=(h?half:.85)&&std::fabs(c.y-p.y)<=(h?.85:half))return &m;}return nullptr;}
 bool Ship::mountAt(V2 c,const std::string& type,Mount& out)const{const Bounds& b=bounds;std::string side=std::fabs(c.y-b.t)<.6?"top":std::fabs(c.y-b.b)<.6?"bottom":std::fabs(c.x-b.l)<.6?"left":std::fabs(c.x-b.r)<.6?"right":"";
  if(side.empty())return false;Mount m;m.type=(type=="starter_rc"||type=="turret_burst"||type=="turret_auto")?"turret":type;m.starterRC=type=="starter_rc";if(type=="turret_burst")m.kind="burst";else if(type=="turret_auto")m.kind="auto";
- m.side=side;m.at=(int)jsRound(side=="top"||side=="bottom"?c.x:c.y);m.active=false;out=m;return true;}
+ m.side=side;m.at=(int)jsRound(side=="top"||side=="bottom"?c.x:c.y);m.active=false;
+ m.keys={"type","starterRC"};if(!m.kind.empty())m.keys.push_back("kind");for(const char* k:{"side","at","active"})m.keys.push_back(k);m.hasActive=true;out=m;return true;}
 bool Ship::mountValid(const Mount& m,const Bounds* bp,const Mount* ignore)const{const Bounds& b=bp?*bp:bounds;
  if(m.type=="starter"&&m.side=="bottom"&&(m.at==b.l||m.at==b.r)){for(auto& o:mounts)if(&o!=ignore&&o.side==m.side&&o.at==m.at)return false;return true;}
  const bool h=m.side=="top"||m.side=="bottom";const int lo=h?b.l:b.t,hi=h?b.r:b.b,n=mountWidth(m);if(m.at<=lo||m.at+n-1>=hi)return false;

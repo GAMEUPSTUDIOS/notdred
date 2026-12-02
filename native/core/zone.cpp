@@ -118,6 +118,23 @@ static double fixed2(double v){return jsFixed(v,2);}
 // a second (all=true) for anyone who just arrived.
 J Zone::boulderState(bool all){J out=J::array();for(auto& b:boulders){const bool awake=b.body->IsAwake();if(!all&&!awake&&b.sentRest)continue;b.sentRest=!awake;const V2 p=vv(b.body->GetPosition()),v=vv(b.body->GetLinearVelocity());
   J o={{"id",b.id}};if(b.r)o["r"]=b.r;o["x"]=fixed2(p.x);o["y"]=fixed2(p.y);o["a"]=fixed2(b.body->GetAngle());if(awake){o["vx"]=fixed2(v.x);o["vy"]=fixed2(v.y);o["w"]=fixed2(b.body->GetAngularVelocity());}out.push_back(o);}return out;}
+// zone-runtime.js rockHealth / zsSnapshot: hurt rock (healed rock leaves the list), bots, rounds in flight, loot (each
+// stack keeps an id for the pages' deltas) and boulders (every one on every 20th snapshot, otherwise those moving).
+J Zone::rockHealth(){J out=J::array();std::vector<std::string> healed;for(auto& [id,on]:hurtRocks){const Rock* r=rocks.get(id);if(!r||r->hp>=r->maxhp){healed.push_back(id);continue;}out.push_back({id,std::max(0.0,jsRound(r->hp)),r->maxhp});}
+ for(auto& id:healed)hurtRocks.erase(id);return out;}
+J Zone::zsSnapshot(){auto f3=[](double v){return jsFixed(v,3);};J s=J::object();s["rockHp"]=rockHealth();
+ {J bl=J::array();for(Bot* b:allBots()){const V2 p=vv(b->body->GetPosition()),v=vv(b->body->GetLinearVelocity());bl.push_back({{"color",b->species},{"index",b->index},{"hp",b->hp},{"p",{{"x",f3(p.x)},{"y",f3(p.y)}}},{"v",{{"x",f3(v.x)},{"y",f3(v.y)}}}});}s["bots"]=bl;}
+ {J pl=J::array();for(auto& x:shots){J o=J::object();o["type"]=x.type;o["p"]={{"x",f3(x.p.x)},{"y",f3(x.p.y)}};o["v"]={{"x",f3(x.v.x)},{"y",f3(x.v.y)}};o["life"]=f3(x.life);if(x.frag)o["frag"]=true;pl.push_back(o);}
+  for(auto& x:enemyShots){J o=J::object();if(!x.type.empty())o["type"]=x.type;o["p"]={{"x",f3(x.p.x)},{"y",f3(x.p.y)}};o["v"]={{"x",f3(x.v.x)},{"y",f3(x.v.y)}};o["life"]=f3(x.life);pl.push_back(o);}s["projectiles"]=pl;}
+ {J ll=J::array();for(auto& i:worldLoot){if(!i->nid)i->nid=++zsLootSeq;const V2 p=vv(i->body->GetPosition()),v=vv(i->body->GetLinearVelocity());ll.push_back({{"id",i->nid},{"type",i->type},{"count",i->count},{"x",f3(p.x)},{"y",f3(p.y)},{"vx",f3(v.x)},{"vy",f3(v.y)}});}s["loot"]=ll;}
+ zsSnapN=(zsSnapN+1)%20;s["boulders"]=boulderState(zsSnapN==1);return s;}
+// zone-runtime.js zsRegenerate: the zone starts over with a new seed (rock, boulders, loot, bots); every ship in it is
+// kept where it is (its hull is made again in the new world).
+void Zone::zsRegenerate(double sd){struct Keep{std::string id;ShipInfo s;};std::vector<Keep> keep;
+ for(auto& [fid,f]:fleet){ShipInfo s;const V2 p=vv(f.body->GetPosition());s.x=p.x;s.y=p.y;s.ext=f.ext;s.size=f.size;s.mass=f.mass;s.damping=f.damping;s.name=f.name;keep.push_back({fid,s});}
+ fleet.clear();target=nullptr;seed=sd;mined.clear();st={{"seed",sd},{"mined",J::array()},{"loot",J::array()}};
+ rocks.clear();rockChunks.clear();worldLoot.clear();shots.clear();boulders.clear();bots.clear();enemyShots.clear();tags.clear();ranksMade=false;ranks.clear();
+ if(hasGrid)grid=generateZone(seed,(*def)["gen"]);setup();if(!withActors)setupDungeonActors();for(auto& k:keep)zsAddShip(k.id,k.s);}
 std::vector<Zone::Exposed> Zone::exposedRocks(){std::vector<Exposed> out;const double c=grid.cell;
  for(auto& [k,r]:rocks){const int dirs[4][2]={{1,0},{-1,0},{0,1},{0,-1}};for(auto& d:dirs){const double x=r.x+d[0]*c,y=r.y+d[1]*c;if(!rocks.has(keyd(x,y))&&!zoneSolid(x,y)){out.push_back({&r,{x,y},d[0],d[1]});break;}}}return out;}
 

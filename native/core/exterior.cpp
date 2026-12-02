@@ -89,7 +89,7 @@ bool Ship::combatHere()const{return val(zoneDefHere(),"kind","")=="combat";}
 bool Ship::anchored()const{if(val(zoneDefHere(),"kind","")!="safe")return false;for(auto& [k,t]:terrain)if(t.type=="anchor")return true;return false;}
 // setupZone(true, arrival), the ship's side: never docked; the entry (or a random spot, or a berth), moved off any other
 // ship; in a combat zone never inside rock.
-void Ship::arrive(const std::string& arrival){zonePlaced=true;Zone* z=zoneFor(zone);const J& def=zoneDefHere();const std::string kind=val(def,"kind","");
+void Ship::arrive(const std::string& arrival){zonePlaced=true;syncZoneData();Zone* z=zoneFor(zone);const J& def=zoneDefHere();const std::string kind=val(def,"kind","");
  z->rngOverride=[this]{return random();};const ShipExt e=shipExtents();const std::vector<OtherShip> others=otherShips?otherShips():std::vector<OtherShip>();
  docked=Dock();setShipType(true);const J* entry=kind=="combat"&&z->hasGrid&&z->grid.extra.contains("entry")?&z->grid.extra["entry"]:nullptr;
  V2 p;bool have=false;if(arrival=="random"){if(kind=="combat")have=z->randomArrival(e,others,p);else if(kind=="safe"){p=z->randomBerth(e,others);have=true;}}
@@ -102,29 +102,31 @@ void Ship::travelZone(Crew& c,std::string to,std::string arrival){if(arrival.emp
  if(!c.piloting){toast("Take the helm before travelling.");return;}
  if(!data().zones.contains(to)){const auto ps=zoneFor(zone)->zonePortals();if(ps.empty())return;to=ps[0].to;if(!data().zones.contains(to))return;}
  const J& tdef=zoneDef(to);if(val(tdef,"mission",false)||(tdef.contains("mission")&&tdef["mission"].is_object())){if(!(mission&&mission->active==to)){toast(val(tdef,"name",to)+" is a mission zone and is closed right now.");return;}}
- zone=to;arrive(!arrival.empty()?arrival:(combatHere()?data().raw.at("PORTAL_ARRIVAL").get<std::string>():"entry"));updateShipMass();
+ changeZone(to);arrive(!arrival.empty()?arrival:(combatHere()?data().raw.at("PORTAL_ARRIVAL").get<std::string>():"entry"));updateShipMass();
  const J& def=zoneDefHere();if(val(def,"mission",false)||(def.contains("mission")&&def["mission"].is_object()))addScore(data().raw.at("SCORE").at("missionEnter").get<double>());
  toast(val(def,"kind","")=="combat"?val(def,"name","")+" — "+val(def,"blurb","")+". Loaded RC turrets mine rock. Fly onto a cyan portal and press Q to leave.":"Arrived at "+val(def,"name","")+". "+val(def,"blurb",""));}
 void Ship::usePortal(Crew& c){if(!c.piloting)return;if(anchored()){toast("A Freeport anchor is aboard: dismantle it to leave the Freeport.");return;}Portal q;double d=0;
  if(!zoneFor(zone)->nearestPortal(shipPos,q,d)||d>data().raw.at("PORTAL_RANGE").get<double>()){toast("Fly onto a cyan portal (see the minimap), then press Q.");return;}travelZone(c,q.to,"");portalCooldown=1;}
 static std::string homeFreeport(const std::string& id){const J& H=data().raw.at("HOME_FREEPORT");return H.contains(id)?H[id].get<std::string>():data().startZone;}
 // Sent home: a ship that stays critical for RETURN_SECONDS (or an empty one, which the server sends).
-bool Ship::returnToFreeport(const std::string& reason){criticalFor=0;const std::string home=homeFreeport(zone);if(zone==home||val(zoneDefHere(),"kind","")=="safe")return false;const std::string was=val(zoneDefHere(),"name","");
- zone=home;arrive("random");updateShipMass();
+// War record (room-runtime): a ship towed home after staying critical in a combat zone was sunk there.
+bool Ship::returnToFreeport(const std::string& reason){const std::string from=zone;const bool moved=towHome(reason);if(moved&&reason=="critical"&&zoneEvent)zoneEvent({{"type","sunk"},{"zone",from}});return moved;}
+bool Ship::towHome(const std::string& reason){criticalFor=0;const std::string home=homeFreeport(zone);if(zone==home||val(zoneDefHere(),"kind","")=="safe")return false;const std::string was=val(zoneDefHere(),"name","");
+ changeZone(home);arrive("random");updateShipMass();
  toastAll(reason=="critical"?"Your ship stayed critical for "+jsNum(data().raw.at("RETURN_SECONDS").get<double>())+" seconds and was towed back to "+val(zoneDefHere(),"name","")+".":"Your ship was returned from "+was+" to "+val(zoneDefHere(),"name","")+".");return true;}
-void Ship::missionSendHome(){const std::string was=val(zoneDefHere(),"name","");zone=data().startZone;arrive("entry");updateShipMass();toastAll("The "+was+" mission closed. Your ship was returned to "+val(zoneDefHere(),"name","")+".");}
+void Ship::missionSendHome(){const std::string was=val(zoneDefHere(),"name","");changeZone(data().startZone);arrive("entry");updateShipMass();toastAll("The "+was+" mission closed. Your ship was returned to "+val(zoneDefHere(),"name","")+".");}
 // The clock starts the moment the ship goes critical and keeps running (shields coming back do not stop it); only
 // leaving the combat zone clears it.
 void Ship::tickReturn(double dt){if(!combatHere()){criticalFor=0;return;}if(shipHP<=0||criticalFor>0){criticalFor+=dt;if(criticalFor>=data().raw.at("RETURN_SECONDS").get<double>())returnToFreeport("critical");}}
 // combat.js tickZone, as a room on the server runs it (bots, zone loot and rounds live in the zone).
-void Ship::tickZone(double dt){portalCooldown=std::max(0.0,portalCooldown-dt);fireCooldown=std::max(0.0,fireCooldown-dt);tickTurrets(dt);
+void Ship::tickZone(double dt){tickBotRespawnData(dt);portalCooldown=std::max(0.0,portalCooldown-dt);fireCooldown=std::max(0.0,fireCooldown-dt);tickTurrets(dt);
  // rounds leave for the zone the tick they are fired
  if(!shots.empty()){if(outside&&outside->fleet.has(roomId))outside->zsFire(roomId,shots);shots.clear();}
  tickHatches(dt);tickMissions(dt);}
 void Ship::tickMissions(double dt){renameIn=std::max(0.0,renameIn-dt);tickReturn(dt);const J& def=zoneDefHere();
- const bool missionZone=val(def,"mission",false)||(def.contains("mission")&&def["mission"].is_object());if(mission&&missionZone&&mission->active!=zone)missionSendHome();}
+ const bool missionZone=val(def,"mission",false)||(def.contains("mission")&&def["mission"].is_object());if(mission&&missionZone&&mission->active!=zone)missionSendHome();refreshTreasureData();}
 // A ship spawning on the server: in a Freeport at a random free spot (never docked), or towed to its home Freeport.
-J Ship::spawnInFreeport(){criticalFor=0;if(val(zoneDefHere(),"kind","")!="safe"){zone=homeFreeport(zone);arrive("random");}
+J Ship::spawnInFreeport(){criticalFor=0;if(val(zoneDefHere(),"kind","")!="safe"){changeZone(homeFreeport(zone));arrive("random");}
  else{docked=Dock();setShipType(true);Zone* z=zoneFor(zone);z->rngOverride=[this]{return random();};shipPos=z->randomBerth(shipExtents(),otherShips?otherShips():std::vector<OtherShip>());z->rngOverride=nullptr;shipVel={0,0};zonePlaced=true;}
  updateShipMass();return {{"zone",zone},{"x",shipPos.x},{"y",shipPos.y}};}
 }

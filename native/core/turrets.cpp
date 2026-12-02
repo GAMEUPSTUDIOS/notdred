@@ -21,9 +21,9 @@ std::vector<std::pair<Mount*,double>> Ship::waveOrder(std::vector<Mount*> list,V
 // The pilot's click: every loaded RC turret (not burst/auto) on a wall facing the aim fires, in a wave.
 void Ship::fireRC(Crew& c){if(!combatHere()){toast("Weapons disabled in "+val(zoneDefHere(),"name","")+".");return;}if(fireCooldown>0)return;const V2 aim=c.mouse;int reloading=0;std::vector<Mount*> ready;
  for(auto& m:mounts){if(!(m.type=="turret"&&m.kind.empty()&&m.ammo>0))continue;if(m.reload>0||m.waving){reloading++;continue;}Aim a;if(turretAim(m,aim,a))ready.push_back(&m);}
- for(auto& [m,delay]:waveOrder(ready,aim)){m->reload=reloadOf(*m)+delay;if(delay>0){m->waving=true;m->waveIn=delay;m->waveAim=aim;}else{Aim a;turretAim(*m,aim,a);fireMountRound(*m,a.dir);m->recoilUntil=clock+.14;}}
+ for(auto& [m,delay]:waveOrder(ready,aim)){m->reload=reloadOf(*m)+delay;m->hasReload=true;if(delay>0){m->waving=true;m->hasWave=true;m->waveIn=delay;m->waveAim=aim;}else{Aim a;turretAim(*m,aim,a);fireMountRound(*m,a.dir);m->recoilUntil=clock+.14;}}
  fireCooldown=.05;if(ready.empty()&&!reloading)toast("Load ammo into an RC on the side facing the target.");}
-void Ship::fireMountRound(Mount& m,V2 dir){const V2 at=worldOf(*this,mountPoint(m));m.ammo--;m.recoilUntil=clock+.12;m.aimAngle=jsmath::atan2(dir.y,dir.x);m.aimed=true;fireRound(m.ammoType.empty()?"ammo":m.ammoType,{at.x+dir.x*2,at.y+dir.y*2},dir);}
+void Ship::fireMountRound(Mount& m,V2 dir){const V2 at=worldOf(*this,mountPoint(m));m.ammo--;m.recoilUntil=clock+.12;m.hasRecoil=true;m.aimAngle=jsmath::atan2(dir.y,dir.x);m.aimed=true;fireRound(m.ammoType.empty()?"ammo":m.ammoType,{at.x+dir.x*2,at.y+dir.y*2},dir);}
 // One round of any ammo type (era.js AMMO): scatter fires a fan of pellets, everything else one projectile.
 void Ship::fireRound(const std::string& type,V2 at,V2 dir){const J& A=data().ammo;const bool known=A.contains(type);const J& def=known?A[type]:A["ammo"];const int n=val(def,"pellets",1)?val(def,"pellets",1):1;
  const double base=jsmath::atan2(dir.y,dir.x),speed=val(def,"speed",0.0),life=val(def,"life",0.0),spread=val(def,"spread",0.0);const V2 v=shipVel;
@@ -34,8 +34,8 @@ bool Ship::manTurret(Crew& c,Mount& m){if(!(m.kind=="burst"||m.kind=="auto"))ret
  c.manning=turretKey(m);toast(std::string("Manning the ")+(m.kind=="burst"?"burst":"auto")+" turret: aim with the mouse, hold to fire. Move to let go.");return true;}
 bool Ship::canPull(const Mount& m,V2 aim)const{Aim a;return m.ammo>0&&!(m.reload>0)&&!(m.burstLeft>0)&&!m.waving&&turretAim(m,aim,a);}
 void Ship::pullTrigger(Mount& m,V2 aim,double delay){if(!canPull(m,aim))return;Aim a;turretAim(m,aim,a);const J& def=turretDef(m.starterRC,m.kind);
- if(m.kind=="burst"){m.burstLeft=def["burst"].get<double>();m.burstTimer=delay;m.burstDir=a.dir;m.reload=reloadOf(m)+delay;}
- else if(delay>0){m.waving=true;m.waveIn=delay;m.waveAim=aim;m.reload=reloadOf(m)+delay;}else{fireMountRound(m,a.dir);m.reload=reloadOf(m);}}
+ if(m.kind=="burst"){m.burstLeft=def["burst"].get<double>();m.burstTimer=delay;m.burstDir=a.dir;m.reload=reloadOf(m)+delay;m.hasBurst=m.hasReload=true;}
+ else if(delay>0){m.waving=true;m.hasWave=true;m.waveIn=delay;m.waveAim=aim;m.reload=reloadOf(m)+delay;m.hasReload=true;}else{fireMountRound(m,a.dir);m.reload=reloadOf(m);m.hasReload=true;}}
 void Ship::controllerFire(Crew& c){const V2 p=vv(c.body->GetPosition());if(Mount* mt=mannedTurret(c.manning)){if((p-mountPoint(*mt)).len()>MAN_REACH+1.5){c.manning.clear();return;}if(!combatHere())return;pullTrigger(*mt,c.mouse,0);return;}
  Mount* t=nullptr;if(!c.manning.empty())for(auto& m:mounts)if(m.type=="turret_controller"&&ctrlKey(m)==c.manning){t=&m;break;}
  if(!t||(p-mountPoint(*t)).len()>data().raw.at("TURRET_CONTROLLER").at("reach").get<double>()+1.5){c.manning.clear();return;}if(!combatHere())return;const V2 aim=c.mouse;

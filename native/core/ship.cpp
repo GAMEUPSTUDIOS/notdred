@@ -61,11 +61,13 @@ void Ship::load(const J& saved){
    auto s=[&](const char* k){return j.contains(k)&&j[k].is_string()?j[k].get<std::string>():std::string();};auto n=[&](const char* k,double d){return j.contains(k)&&j[k].is_number()?j[k].get<double>():d;};
    m.type=s("type");m.kind=s("kind");m.side=s("side");m.at=(int)n("at",0);m.starterRC=val(j,"starterRC",false);m.hp=n("hp",100);m.fuelItems=n("fuelItems",0);m.explosiveItems=n("explosiveItems",0);m.burnRemaining=n("burnRemaining",0);m.burnKind=j.contains("burnKind")?j["burnKind"]:J();m.ammo=n("ammo",0);
    std::string at=s("ammoType");if(!at.empty())m.ammoType=at;if(m.type=="turret"&&!isAmmo(m.ammoType))m.ammoType="ammo";
-   if(schema<14&&m.type=="turret"&&m.at==0&&(m.side=="left"||m.side=="right"))m.starterRC=true;
+   for(auto& [k,v]:j.items())if(k!="rotation")m.keys.push_back(k);m.savedRaw=j;
+   if(schema<14&&m.type=="turret"&&m.at==0&&(m.side=="left"||m.side=="right")){m.starterRC=true;if(!j.contains("starterRC"))m.keys.push_back("starterRC");}
    if(schema<7&&m.type=="starter"&&m.side=="bottom")m.at=m.at<(bounds.l+bounds.r)/2.0?bounds.l:bounds.r;
    if(schema<6&&m.type!="starter")m.at-=1;
    if(mountValid(m))mounts.push_back(m);else oldInventory[m.type]=(oldInventory.contains(m.type)?oldInventory[m.type].get<int>():0)+1;}}
- if(!(saved.is_object()&&saved.contains("mounts")&&saved["mounts"].is_array())||replaceDefaults)for(int at:{bounds.l,bounds.r}){Mount m;m.type="starter";m.side="bottom";m.at=at;if(mountValid(m))mounts.push_back(m);else oldInventory["starter"]=(oldInventory.contains("starter")?oldInventory["starter"].get<int>():0)+1;}
+ if(!(saved.is_object()&&saved.contains("mounts")&&saved["mounts"].is_array())||replaceDefaults)for(int at:{bounds.l,bounds.r}){Mount m;m.type="starter";m.side="bottom";m.at=at;m.keys={"type","side","at"};if(mountValid(m))mounts.push_back(m);else oldInventory["starter"]=(oldInventory.contains("starter")?oldInventory["starter"].get<int>():0)+1;}
+ if(!saved.is_object())for(const char* side:{"left","right"}){Mount m;m.type="turret";m.starterRC=true;m.side=side;m.at=0;m.ammoType="ammo";m.keys={"type","starterRC","side","at"};mounts.push_back(m);}   // a brand-new ship's two starter RC turrets
  // TODO stage 7: rebuildMounts (their fixtures are on the outside hull)
  // The first crew member's body exists with the ship (game.js initialize), before the cargo: body order matters to Box2D.
  spare=makeCrewBody(2|32);
@@ -73,7 +75,7 @@ void Ship::load(const J& saved){
  if(saved.is_object()&&saved.contains("items")&&saved["items"].is_array())for(auto& i:saved["items"]){if(!i.is_object())continue;std::string type=i.contains("type")&&i["type"].is_string()?i["type"].get<std::string>():"";
   const auto& ty=data().types;if(std::find(ty.begin(),ty.end(),type)==ty.end()){if(type.empty()||type=="empty"||type=="undefined"||type=="null")type="ammo";else continue;}
   auto n=[&](const char* k){return i.contains(k)&&i[k].is_number()?i[k].get<double>():0.0;};int count=i.contains("count")&&i["count"].is_number()&&i["count"].get<double>()?(int)i["count"].get<double>():1;
-  spawnItem(type,{clamp(n("x"),bounds.l+.9,bounds.r-.9),clamp(n("y"),bounds.t+.9,bounds.b-.9)},{0,0},count).intakeFrom=i.contains("intakeFrom")?i["intakeFrom"]:J();}
+  spawnItem(type,{clamp(n("x"),bounds.l+.9,bounds.r-.9),clamp(n("y"),bounds.t+.9,bounds.b-.9)},{0,0},count).intakeFrom=i.contains("intakeFrom")?i["intakeFrom"]:J(J::value_t::discarded);}
  if(saved.is_object()&&saved.contains("boxes")&&saved["boxes"].is_array())for(auto& b:saved["boxes"]){if(!b.is_object())continue;J mats=J::object();
   if(b.contains("materials")&&b["materials"].is_object())for(auto& [k,v]:b["materials"].items()){std::string t=k;const auto& ty=data().types;if(std::find(ty.begin(),ty.end(),t)==ty.end()){if(t.empty()||t=="empty"||t=="undefined"||t=="null")t="ammo";else continue;}
    if(v.is_number()&&v.get<double>()>0)mats[t]=(mats.contains(t)?mats[t].get<double>():0)+v.get<double>();}
@@ -119,6 +121,12 @@ void Ship::load(const J& saved){
  {const double max=maxHP();const bool has=saved.is_object()&&saved.contains("shipHP")&&saved["shipHP"].is_number();const double hp=has?saved["shipHP"].get<double>():0;
   const double sch=saved.is_object()&&saved.contains("schema")&&saved["schema"].is_number()?saved["schema"].get<double>():0;
   shipHP=!has?max:sch<22?clamp(hp,0,100)/100*max:clamp(hp,0,max);}
+ // missions.js / zones.js: the ship's own copy of the mission schedule, and its record of each zone visited
+ {const J& MI=data().raw.at("MISSIONS");missionState={{"active",nullptr},{"endsIn",0},{"nextIn",MI.at("intervalSeconds")},{"elapsed",0},{"index",0}};
+  if(saved.is_object()&&saved.contains("mission")&&saved["mission"].is_object()){const J& m=saved["mission"];for(auto& [k,v]:m.items())missionState[k]=v;
+   const J& a=m.contains("active")?m["active"]:J();bool ok=false;if(a.is_string()&&data().zones.contains(a.get<std::string>())){const J& d=zoneDef(a.get<std::string>());ok=d.contains("mission")&&!d["mission"].is_null()&&d["mission"]!=false&&d["mission"]!=0&&d["mission"]!="";}missionState["active"]=ok?a:J();}
+  zoneData=saved.is_object()&&saved.contains("zoneData")&&saved["zoneData"].is_object()?saved["zoneData"]:J::object();}
+ syncZoneData(true);
  arriveInZone();
 }
 Ship::~Ship(){}
@@ -238,7 +246,7 @@ Crew& Ship::newCrew(const std::string& id,const std::string& name){if(crew.size(
  Crew c;c.id=id;c.name=name;
  if(crew.size()==0&&spare){c.body=spare;spare=nullptr;if(savedStacks.is_array()){for(int i=0;i<5;i++){const J& a=savedStacks[i];c.slots[i]=a.is_object()&&a.contains("type")&&a["type"].is_string()?a["type"].get<std::string>():"";c.counts[i]=a.is_object()&&a.contains("count")&&a["count"].is_number()?a["count"].get<int>():0;}savedStacks=J();}}
  else c.body=makeCrewBody(2|128);
- return crew.set(id,c);}
+ boundId=id;return crew.set(id,c);}
 void Ship::spawnKit(Crew& c){const bool cap=c.rank=="captain";for(int i=0;i<5;i++)if(c.slots[i]=="wrench"&&!cap){c.slots[i].clear();c.counts[i]=0;}
  bool has=false;for(auto& s:c.slots)if(s=="wrench")has=true;if(cap&&!has){for(int i=0;i<5;i++)if(c.slots[i].empty()){c.slots[i]="wrench";c.counts[i]=1;break;}}
  int w=-1;for(int i=0;i<5;i++)if(c.slots[i]=="wrench"){w=i;break;}selectSlot(c,std::max(0,w));
@@ -249,7 +257,7 @@ void Ship::spawnKit(Crew& c){const bool cap=c.rank=="captain";for(int i=0;i<5;i+
 void Ship::removeCrew(const std::string& id){Crew* c=crew.get(id);if(!c)return;Crew* was=actor;actor=c;V2 p=vv(c->body->GetPosition());
  for(int n=0;n<5;n++){if(!c->slots[n].empty()&&c->slots[n]!="wrench")scatter(c->slots[n],c->counts[n],p);c->slots[n].clear();c->counts[n]=0;}
  if(crew.size()>1)inside->destroy(c->body);else{spare=c->body;spare->SetEnabled(true);spare->SetTransform(b2Vec2((float)helm.x,(float)helm.y-.15f),0);}
- actor=was==c?nullptr:was;crew.erase(id);}
+ actor=was==c?nullptr:was;crew.erase(id);boundId=crew.size()?crew.begin()->first:std::string();}
 // playerFilter (game.js): a crew member collides as their rank (doors read it).
 void Ship::setRank(const std::string& id,const std::string& rank){Crew* c=crew.get(id);if(!c||(rank!="captain"&&rank!="crew"&&rank!="guest"))return;c->rank=rank;
  b2Fixture* f=c->body->GetFixtureList();if(!f)return;uint16_t cat=2|rankBit(rank),mask=1|4|8|DOOR_BIT;b2Filter fl=f->GetFilterData();if(fl.categoryBits!=cat||fl.maskBits!=mask){fl.categoryBits=cat;fl.maskBits=mask;fl.groupIndex=0;f->SetFilterData(fl);}}
@@ -280,7 +288,7 @@ void Ship::clampToLadder(Crew& c){if(!c.climbing)return;double lo=1e18,hi=-1e18;
 void Ship::tick(double dt){clock+=dt;
  syncMachines();mergeTouchingCargo();tickHullLeaks();tickZone(dt);tickEjectors(dt);tickRecyclers(dt);tickTrashDecay(dt);updateShipMass();tickShields(dt);tickFabricators(dt);tickPushers(dt);tickLoaders(dt);
  for(auto& e:effects)e["life"]=e["life"].get<double>()-dt;{J kept=J::array();for(auto& e:effects)if(e["life"].get<double>()>0)kept.push_back(e);effects=kept;}
- undockCooldown=std::max(0.0,undockCooldown-dt);for(auto& m:mounts)m.active=0;
+ undockCooldown=std::max(0.0,undockCooldown-dt);for(auto& m:mounts){m.active=0;m.hasActive=true;}
  for(auto& [id,c]:crew){actor=&c;c.inputAge+=dt;if(c.inputAge>.5){c.keys=Keys();c.pusherHeld=false;}c.ladderCooldown=std::max(0.0,c.ladderCooldown-dt);
   if(c.sandbox&&c.buildJob.is_object())c.buildJob["elapsed"]=c.buildJob["duration"];tickBuild(c,dt);if(c.pusherHeld&&c.tool=="pusher"&&!c.piloting)pushAt(c,localMouse(c),dt);stepController(c,dt);}actor=nullptr;
  if(val(zoneDefHere(),"kind","")=="safe")checkDock();
@@ -289,7 +297,8 @@ void Ship::tick(double dt){clock+=dt;
  for(auto& [id,c]:crew){clampToLadder(c);if(c.piloting)continue;b2Body* b=c.body;V2 p=vv(b->GetPosition()),v=vv(b->GetLinearVelocity());
   if(!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(v.x)||!std::isfinite(v.y)){c.climbing=false;b->SetEnabled(true);b->SetGravityScale(1);setTransform(b,{(double)helm.x,helm.y-.15});setVel(b,{0,0});continue;}
   double s=v.len();if(s>maxSpeed)setVel(b,{v.x*maxSpeed/s,v.y*maxSpeed/s});
-  if(!c.noclip){double x=clamp(p.x,bounds.l+.75,bounds.r-.75),y=clamp(p.y,bounds.t+1.13,bounds.b-1.13);if(x!=p.x||y!=p.y)setTransform(b,{x,y});}}}
+  if(!c.noclip){double x=clamp(p.x,bounds.l+.75,bounds.r-.75),y=clamp(p.y,bounds.t+1.13,bounds.b-1.13);if(x!=p.x||y!=p.y)setTransform(b,{x,y});}}
+ boundId.clear();noteMountKeys();}
 J Ship::crewState()const{J out=J::array();for(auto& [id,c]:crew){auto p=c.body->GetPosition(),v=c.body->GetLinearVelocity();
  out.push_back({{"id",id},{"p",{{"x",p.x},{"y",p.y}}},{"v",{{"x",v.x},{"y",v.y}}},{"climbing",c.climbing},{"grounded",c.grounded},{"facing",c.facing},{"ladderX",c.ladderX},{"awake",c.body->IsAwake()}});}return out;}
 }
@@ -299,7 +308,7 @@ namespace nd {
 static bool isInt(const J& v){return v.is_number_integer()||(v.is_number_float()&&std::floor(v.get<double>())==v.get<double>());}
 // The fabricator a crafting/loading action is for: the one named (its window is open) when it's in reach, else the nearest.
 Tile* Ship::fabFor(Crew& m,const J& msg){if(msg.contains("fab")&&msg["fab"].is_string()){for(auto& [k,t]:terrain)if(t.id==msg["fab"].get<std::string>()&&fabReach(m,&t))return &t;}return nearFab(m);}
-void Ship::command(const std::string& id,const J& msg){Crew* m=crew.get(id);if(!m||!msg.is_object())return;actor=m;
+void Ship::command(const std::string& id,const J& msg){Crew* m=crew.get(id);if(!m)return;boundId=id;if(!msg.is_object())return;actor=m;
  const std::string a=msg.contains("action")&&msg["action"].is_string()?msg["action"].get<std::string>():"";
  auto allowed=[&](){if(m->rank=="captain"||a=="dev")return true;if(a=="rename"||a=="door"||a=="spawnrank")return false;if(m->rank=="guest"&&a=="sign")return false;return true;};
  if(!allowed()){if(a!="input")toast(a=="rename"||a=="door"||a=="spawnrank"?"Only the captain can do that.":"Guests cannot do that here — ask the captain to make you crew.");actor=nullptr;return;}
@@ -321,6 +330,8 @@ void Ship::command(const std::string& id,const J& msg){Crew* m=crew.get(id);if(!
  else if(a=="helm")m->tool="helm";
  else if(a=="recover")recover(*m);
  else if(a=="portal")usePortal(*m);
+ else if(a=="rename"){if(m->rank!="captain")toast("Only the captain can rename the ship.");else{const J& n=msg.contains("name")?msg["name"]:J();
+   renameShip(n.is_string()?n.get<std::string>():n.is_number()?jsNum(n.get<double>()):n.is_boolean()?(n.get<bool>()?"true":"false"):n.is_object()?"[object Object]":n.is_array()?"":"");}}
  else if(a=="select"){int n;if(intOf("slot",n)&&n>=0&&n<5)selectSlot(*m,n);}
  else if(a=="drop")dropItem(*m,flagOf("half"));
  else if(a=="moveStack"){int f,t;if(intOf("from",f)&&intOf("to",t)&&f>=0&&f<5&&t>=0&&t<5)moveStack(*m,f,t,flagOf("half"));}
@@ -328,9 +339,14 @@ void Ship::command(const std::string& id,const J& msg){Crew* m=crew.get(id);if(!
   if(op=="noclip"){m->noclip=!m->noclip;toast(std::string("Noclip ")+(m->noclip?"on: WASD/Space fly through anything, Shift for speed.":"off."));}
   else if(op=="sandbox"){m->sandbox=!m->sandbox;toast(std::string("Sandbox build mode ")+(m->sandbox?"on: building is instant and uses no items.":"off."));}
   else if(op=="shipnoclip"){shipNoclip=!shipNoclip;toast(std::string("Ship noclip ")+(shipNoclip?"on: the ship passes through rocks, bots and other ships.":"off."));}
-  else if(data().zones.contains(op)){zone=op;arrive("entry");}
+  else if(data().zones.contains(op)){changeZone(op);arrive("entry");}
   else if(op=="damage"){V2 o{0,0};damageShip(maxHP()*.25,o,nullptr,nullptr);}
   else if(op=="heal")shipHP=maxHP();
+  else if(op=="regen")regenerateZone();
+  else if(op=="mission"){const J& z=msg.contains("zone")?msg["zone"]:J();std::string id=z.is_string()?z.get<std::string>():"";
+   if(!(data().zones.contains(id)&&zoneIsMission(id))){const J& R=data().raw.at("MISSIONS").at("rotation");id=R[(size_t)(missionState.contains("index")&&missionState["index"].is_number()?missionState["index"].get<double>():0)%R.size()];}
+   if(zoneEvent)zoneEvent({{"type","missionStart"},{"zone",id}});}
+  else if(op=="endmission"||op=="treasure"){if(zoneEvent)zoneEvent({{"type",op}});}
   else if(op=="give"&&msg.contains("item")&&msg["item"].is_string()){std::string item=msg["item"];const auto& ty=data().types;if(std::find(ty.begin(),ty.end(),item)!=ty.end()){
    double c=msg.contains("count")&&msg["count"].is_number()?std::floor(msg["count"].get<double>()):0;int n=(int)clamp(c&&std::isfinite(c)?c:1,1,512);giveItem(*m,item,n);}}}
  else if(a=="craft"){int n;J item=msg.contains("item")?msg["item"]:J();if(item.is_string()&&!recipeNeeds(item.get<std::string>()).is_null()&&intOf("count",n)&&n>=1&&n<=8){Tile* f=fabFor(*m,msg);if(f){m->activeFab=f->id;craft(*m,item,n);}}}
