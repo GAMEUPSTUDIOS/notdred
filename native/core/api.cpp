@@ -4,6 +4,7 @@
 #include "zonegen.h"
 #include "jsmath.h"
 #include "zone.h"
+#include "bus.h"
 #include <cstring>
 #include <memory>
 namespace nd {
@@ -47,6 +48,7 @@ static J shipOp(const std::string& op,const J& q){
  Ship& s=shipOf(q);
  if(op=="ship.join"){Crew& c=s.newCrew(str(field(q,"uid")),str(field(q,"name")));c.admin=flag(q,"admin");s.setRank(c.id,str(field(q,"rank",J("guest"))));s.spawnKit(c);return {{"ok",true}};}
  if(op=="ship.command"){s.command(str(field(q,"uid")),field(q,"msg",J::object()));return {{"ok",true}};}
+ if(op=="ship.exterior"){J o=s.exterior(true);J d=J::object();if(s.docked.on){d["side"]=s.docked.side;d["at"]=s.docked.at;if(s.docked.range){d["lo"]=s.docked.lo;d["hi"]=s.docked.hi;}}o["dock"]=d;o["undockCooldown"]=s.undockCooldown;return o;}
  if(op=="ship.state"){J st=s.state();J hands=J::object();for(auto& [id,c]:s.crew){J h=J::array();for(int i=0;i<5;i++)h.push_back(c.slots[i].empty()?J():J({{"type",c.slots[i]},{"count",c.counts[i]}}));hands[id]={{"stacks",h},{"selected",c.selected},{"tool",c.tool},{"notices",c.notices},{"piloting",c.piloting},{"buildRotation",c.buildRotation},{"manning",c.manning},{"activeFab",c.activeFab}};}st["crew"]=hands;return st;}
  // Internal rules one at a time, for the differential tests.
  if(op=="ship.query"){const std::string fn=str(field(q,"fn"));const J a=field(q,"args",J::array());auto n=[&](size_t i){return i<a.size()&&a[i].is_number()?a[i].get<double>():0.0;};auto t=[&](size_t i){return i<a.size()?str(a[i]):std::string();};
@@ -80,6 +82,21 @@ static J pj(V2 p){return {{"x",p.x},{"y",p.y}};}
 static J fixturesOf(b2Body* b){J out=J::array();if(!b)return out;for(b2Fixture* f=b->GetFixtureList();f;f=f->GetNext()){J o;if(f->GetType()==b2Shape::e_circle){auto* c=(b2CircleShape*)f->GetShape();o={{"circle",c->m_radius},{"x",c->m_p.x},{"y",c->m_p.y}};}
   else if(f->GetType()==b2Shape::e_polygon){auto* s=(b2PolygonShape*)f->GetShape();J vs=J::array();for(int i=0;i<s->m_count;i++)vs.push_back({s->m_vertices[i].x,s->m_vertices[i].y});o={{"poly",vs}};}
   o["friction"]=f->GetFriction();o["density"]=f->GetDensity();o["restitution"]=f->GetRestitution();out.push_back(o);}return out;}
+// ---- Buses: rooms (ships) ticking together in shared zones, in the server's order -------------------------------------
+struct BusRec{std::unique_ptr<Bus> bus=std::make_unique<Bus>();std::vector<Room> rooms;std::vector<int> shipIds;};
+static std::unordered_map<int,BusRec> buses;static int nextBus=1;
+static J busOp(const std::string& op,const J& q){
+ if(op=="bus.new"){const int id=nextBus++;buses[id];return {{"bus",id}};}
+ auto it=buses.find((int)num(q,"bus",0));if(it==buses.end())fail("no such bus");BusRec& B=it->second;
+ if(op=="bus.dispose"){buses.erase(it);return {{"ok",true}};}
+ if(op=="bus.add"){auto s=ships.find((int)num(q,"ship",0));if(s==ships.end())fail("no such ship");Room r{str(field(q,"id")),str(field(q,"name")),s->second.get()};B.rooms.push_back(r);B.shipIds.push_back(s->first);B.bus->hook(B.rooms.back());return {{"ok",true}};}
+ if(op=="bus.run"){const int n=std::max(1,std::min(100000,(int)num(q,"n",1)));const double dt=num(q,"dt",1.0/60);J trace=J::array();const bool tr=flag(q,"trace");
+  for(int i=0;i<n;i++){for(auto& r:B.rooms)r.game->tick(dt);B.bus->step(B.rooms,dt);
+   if(tr){J t=J::object();for(auto& r:B.rooms)t[r.id]=r.game->exterior(true);trace.push_back(t);}}
+  return {{"trace",trace}};}
+ if(op=="bus.fleet"){J out=J::object();for(auto& [zid,s]:B.bus->sims){J f=J::object();for(auto& [sid,x]:s->fleet){const V2 p=vv(x.body->GetPosition()),v=vv(x.body->GetLinearVelocity());
+    f[sid]={{"x",p.x},{"y",p.y},{"vx",v.x},{"vy",v.y},{"mass",x.mass},{"docked",x.docked},{"static",x.body->GetType()==b2_staticBody},{"ext",{{"l",x.ext.l},{"r",x.ext.r},{"t",x.ext.t},{"b",x.ext.b}}}};}out[zid]=f;}return {{"zones",out}};}
+ fail("unknown op "+op);return J();}
 static J zoneOp(const std::string& op,const J& q){
  if(op=="zone.new"){const int id=nextZone++;ZoneRec& r=zones[id];const J m=field(q,"mission",J::object());if(m.is_object()){r.mission->active=str(val(m,"active",J()));r.mission->elapsed=val(m,"elapsed",0.0);}
   r.zone=std::make_unique<Zone>(str(field(q,"id")),num(q,"seed",0),field(q,"mined",J::array()),field(q,"saved",J::object()),r.mission.get());return {{"zone",id}};}
@@ -120,6 +137,7 @@ static J zoneOp(const std::string& op,const J& q){
 static J dispatch(const J& q){const std::string op=str(field(q,"op",J("")));
  if(op.rfind("ship.",0)==0)return shipOp(op,q);
  if(op.rfind("zone.",0)==0&&op!="zone.generate")return zoneOp(op,q);
+ if(op.rfind("bus.",0)==0)return busOp(op,q);
  if(op=="init"){const J d=field(q,"data");if(d.is_null())fail("init needs data");loadData(d.is_string()?d.get<std::string>():d.dump());return {{"ok",true}};}
  if(op=="rule"){J a=field(q,"args",J::array());return {{"result",rule(str(field(q,"fn")),a.is_array()?a:J::array())}};}
  if(op=="version")return {{"core",1}};

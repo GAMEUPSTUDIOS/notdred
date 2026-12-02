@@ -173,6 +173,50 @@ void Zone::decorateZone(){boulders.clear();if(!hasGrid)return;const J& G=gen();c
   int n=0;for(auto& e:pick(spots,(size_t)num(G,"pockets"),131)){Rock& r=*e.r;r.kind=n%2?"ore":"flux";r.ore=r.kind=="ore";r.hp=r.maxhp=tileHp(r.kind);const std::string bid="b"+std::to_string(n);const J* sv=savedBoulder(bid);n++;
    if(sv&&val(*sv,"gone",false))continue;addBoulder(bid,sv?V2(num(*sv,"x"),num(*sv,"y")):e.open,sv?num(*sv,"a"):0,0);}}}
 
+// ---- The fleet (server/zone-runtime.js) -----------------------------------------------------------------------------
+// Each ship's hull is one box over its outline (friction .3, restitution .1), held upright, with its room's mass and
+// drag; a docked ship is held static where its room has it. Ship noclip: the hull collides with nothing.
+void Zone::shipBox(FleetShip& f){while(b2Fixture* x=f.body->GetFixtureList())f.body->DestroyFixture(x);const ShipExt& e=f.ext;boxFixture(f.body,(e.r-e.l)/2,(e.b-e.t)/2,{(e.l+e.r)/2,(e.t+e.b)/2},.3f,1,.1f);}
+void Zone::shipNoclipApply(FleetShip& f){for(b2Fixture* x=f.body->GetFixtureList();x;x=x->GetNext()){b2Filter d;d.groupIndex=0;d.categoryBits=1;d.maskBits=f.noclip?0:0xffff;x->SetFilterData(d);}}
+static void massOf(b2Body* b,double mass){b2MassData md;md.mass=(float)mass;md.center.Set(0,0);md.I=0;b->SetMassData(&md);}
+bool Zone::zsAddShip(const std::string& sid,const ShipInfo& s){zsRemoveShip(sid);b2BodyDef d;d.type=b2_dynamicBody;d.position=bv({s.x,s.y});d.fixedRotation=true;d.linearDamping=(float)(std::isnan(s.damping)?.55:s.damping);d.gravityScale=0;
+ FleetShip f;f.id=sid;f.name=s.name;f.body=world->w.CreateBody(&d);f.ext=s.ext;f.size=s.size;f.mass=s.mass?s.mass:100;f.damping=std::isnan(s.damping)?.55:s.damping;
+ shipBox(f);massOf(f.body,f.mass);setVelocity(f.body,{s.vx,s.vy});fleet.set(sid,f);zsUpdateShip(sid,s);return true;}
+bool Zone::zsRemoveShip(const std::string& sid,ShipInfo* out){FleetShip* f=fleet.get(sid);if(!f)return false;if(out){const V2 p=vv(f->body->GetPosition()),v=vv(f->body->GetLinearVelocity());out->x=p.x;out->y=p.y;out->vx=v.x;out->vy=v.y;}
+ world->destroy(f->body);fleet.erase(sid);return true;}
+static bool sameExt(const ShipExt& a,const ShipExt& b){return jsNum(a.l)==jsNum(b.l)&&jsNum(a.r)==jsNum(b.r)&&jsNum(a.t)==jsNum(b.t)&&jsNum(a.b)==jsNum(b.b);}
+void Zone::zsUpdateShip(const std::string& sid,const ShipInfo& s){FleetShip* fp=fleet.get(sid);if(!fp)return;FleetShip& f=*fp;if(!s.name.empty())f.name=s.name;if(s.size)f.size=s.size;
+ if(!sameExt(s.ext,f.ext)){f.ext=s.ext;shipBox(f);massOf(f.body,f.mass);shipNoclipApply(f);}
+ if(s.noclip!=f.noclip){f.noclip=s.noclip;shipNoclipApply(f);}
+ if(s.mass&&std::fabs(s.mass-f.mass)>.01){f.mass=s.mass;massOf(f.body,f.mass);}if(!std::isnan(s.damping)&&s.damping!=f.damping){f.damping=s.damping;f.body->SetLinearDamping((float)s.damping);}
+ if(s.docked){if(!f.docked||f.body->GetType()!=b2_staticBody)f.body->SetType(b2_staticBody);setTransform(f.body,{s.x,s.y});f.docked=true;}
+ else if(f.docked){f.docked=false;f.body->SetType(b2_dynamicBody);f.body->SetFixedRotation(true);massOf(f.body,f.mass);setTransform(f.body,{s.x,s.y});setVelocity(f.body,{s.vx,s.vy});}}
+// Hard reposition (portal arrival, regeneration, recovery).
+void Zone::zsPlaceShip(const std::string& sid,const ShipInfo& s){FleetShip* f=fleet.get(sid);if(!f)return;setTransform(f->body,{s.x,s.y});setVelocity(f->body,{s.vx,s.vy});f->body->SetAwake(true);}
+void Zone::zsForces(const std::string& sid,std::vector<ShipPush> forces,std::vector<ShipPush> impulses){FleetShip* f=fleet.get(sid);if(!f)return;f->forces=std::move(forces);f->impulses=std::move(impulses);}
+bool Zone::zsShip(const std::string& sid,ShipInfo& pose,double& kx,double& ky){FleetShip* f=fleet.get(sid);if(!f)return false;const V2 p=vv(f->body->GetPosition()),v=vv(f->body->GetLinearVelocity());
+ pose.x=p.x;pose.y=p.y;pose.vx=v.x;pose.vy=v.y;kx=f->kx;ky=f->ky;f->kx=f->ky=0;return true;}
+// Zone loot touching other loot of its type merges into one stack (cargo.js mergeTouchingCargo, over the zone's loot).
+void Zone::mergeTouchingLoot(){const int MERGE_FULL=data().raw.at("MERGE_FULL");const bool full=(++mergePass%MERGE_FULL)==0;
+ if(!full){bool any=false;for(auto& i:worldLoot)if(i->body->IsAwake()){any=true;break;}if(!any)return;}
+ std::unordered_map<b2Body*,WorldLoot*> byBody;for(auto& i:worldLoot)byBody[i->body]=i.get();std::unordered_set<WorldLoot*> removed;
+ auto near=[](b2Body* a,b2Body* b){const V2 p=vv(a->GetPosition()),q=vv(b->GetPosition());return jsmath::hypot(p.x-q.x,p.y-q.y)<(2+2)*1.15;};
+ for(auto& xp:worldLoot){WorldLoot* x=xp.get();if(removed.count(x))continue;if(!full&&!x->body->IsAwake())continue;
+  for(b2ContactEdge* e=x->body->GetContactList();e;e=e->next){auto it=byBody.find(e->other);if(it==byBody.end())continue;WorldLoot* y=it->second;
+   if(y==x||removed.count(y)||x->type!=y->type||x->count+y->count>stackLimit(x->type)||!(e->contact->IsTouching()||near(x->body,y->body)))continue;
+   const V2 vx=vv(x->body->GetLinearVelocity()),vy=vv(y->body->GetLinearVelocity());const int t=x->count+y->count;setVelocity(x->body,{(vx.x*x->count+vy.x*y->count)/t,(vx.y*x->count+vy.y*y->count)/t});
+   x->count=t;x->grace=std::max(x->grace,y->grace);x->body->SetAwake(true);removed.insert(y);}}
+ if(removed.empty())return;for(size_t i=worldLoot.size();i-->0;)if(removed.count(worldLoot[i].get())){world->destroy(worldLoot[i]->body);worldLoot.erase(worldLoot.begin()+i);}}
+// One zone step: thrust and knocks onto the hulls, loot grace, the world (Box2D, as the interiors), then (stage 7)
+// bots, rounds and treasure.
+void Zone::zsStep(double dt){clock+=dt;
+ for(auto& [sid,f]:fleet){if(f.docked){f.forces.clear();f.impulses.clear();continue;}
+  // planck added the forces up (in doubles) and the solver took their sum; impulses changed planck's velocity at once
+  double fx=0,fy=0;for(auto& a:f.forces){fx+=a.fx;fy+=a.fy;}if(!f.forces.empty()){f.body->SetAwake(true);if(fx||fy)f.body->ApplyForceToCenter(b2Vec2((float)fx,(float)fy),true);}
+  if(!f.impulses.empty()){V2 v=vv(f.body->GetLinearVelocity());const double inv=1/f.mass;for(auto& a:f.impulses){v.x+=inv*a.fx;v.y+=inv*a.fy;}f.body->SetAwake(true);setVelocity(f.body,v);}
+  f.forces.clear();f.impulses.clear();}
+ for(auto& i:worldLoot)i->grace=std::max(0.0,i->grace-dt);mergeTouchingLoot();
+ world->step(dt);}
 // ---- Treasure (missions.js) -----------------------------------------------------------------------------------------
 // The Pits (ℵ25): "a new treasure block will spawn every 5 minutes". Which rock cells hold treasure is decided by the
 // seed alone (cells ranked by a hash): the first gen.treasure + (minutes elapsed / 5) ranks are treasure.

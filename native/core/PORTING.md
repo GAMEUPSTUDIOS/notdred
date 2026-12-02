@@ -39,7 +39,8 @@ both core builds, and compares results: exactly for rules, within stated toleran
 | 6a | zone generator (caves, pit, block) | tests/core-zonegen.cjs | done (bit for bit, every zone and seed) |
 | 6m | JavaScript's Math functions (V8 12.4's fdlibm copied in as jsmath, V8's Math.hypot) | tests/core-jsmath.cjs | done (bit for bit, 2.4 million values) |
 | 6 | zones (zone.h: rock cells and greedy chunk rectangles, mining, the Freeport harbour, portals and the mission portal, arrivals and berths, boulders, loot, treasure ranks) | tests/core-zones.cjs | done (exact, every zone; travelling, regeneration and the mission schedule go with the ship's exterior and the zone bus: stages 7 and 8) |
-| 7 | combat (rounds, turrets, damage, shields, bots, PvP) and the shared zone sim (zone-runtime) | | |
+| 7a | the outside: piloting (thrusters, starter gimbals, braking), mass and drag, Freeport arrivals and docking; the zone fleet (zone-runtime: hull boxes, forces, poses) and the bus's tick (zone-bus step: exteriors, worlds, spawn clearance, poses) | tests/core-exterior.cjs | done (poses identical to the 0.01 mm) |
+| 7b | combat (rounds, turrets, damage, shields, bots, PvP), hatches and ejectors, zone loot | | next |
 | 8 | room orchestration (crew, ranks, commands), save codec (same format), snapshots (same wire format) | | |
 | 9 | server on the core (all server tests pass), page prediction on the WebAssembly core | | |
 
@@ -51,6 +52,8 @@ settle differently. Those are chaotic either way; the tests keep to cases with o
 totals, counts and logic everywhere.
 
 ## Fixed in the JavaScript while porting (so both agree)
+- Asking where the other ships are (occupiedByShips, for arrivals) read their exterior, which also took their pending
+  placement: a ship placed that tick could be left where its zone had it. It reads without taking now.
 - A loose item squeezed inside a block was never rescued: the collision skin had already set the block's mask to 0,
   and the wedge check read the current mask. It reads the mask from before the skin now (safeguards.js).
 - The last crew member stepped each tick lost ladder cooldown twice as fast (game.js step and serverCrewStep both
@@ -73,6 +76,12 @@ totals, counts and logic everywhere.
 - Builds use `-ffp-contract=off` (no fused multiply-add), so x86, ARM and WebAssembly give the same doubles.
 - Box2D computes body masses from fixtures in floats; the old bridge passed planck's double masses (rounded to floats).
   The difference is in the last float bit and only shows in chaotic cases (see above).
+
+## Known differences kept on purpose
+- Zone loot never merged in the JavaScript zone simulation (its planck contact lists are never filled there); the core
+  merges touching stacks as the rule intends.
+- Docking takes the first dock piece found touching; when a hull touches two at once, the JavaScript took whichever
+  contact planck listed first.
 
 ## Notes
 - `extra` (a tile's JavaScript fields) is an insertion-ordered object stored in a vector: adding a key moves the

@@ -1,6 +1,8 @@
 #pragma once
 #include "physics.h"
 #include "rules.h"
+#include "zone.h"
+#include <functional>
 #include <memory>
 #include <set>
 // A ship: its interior (tiles, the hull shell, the collision skin, crew bodies) and the rules that act on them.
@@ -19,7 +21,7 @@ struct Tile{std::string type,id;double x=0,y=0;int rotation=0;b2Fixture* f=nullp
  V2 mpos;            // a physics machine's centre (kept in doubles, as the JavaScript did: machines never move)
  int ix()const{return (int)x;}int iy()const{return (int)y;}};
 // A hull attachment (thruster, turret, starter thruster/RC, ejector, turret controller): its side and first tile.
-struct Mount{std::string type,kind,side,ammoType="ammo";J burnKind;bool starterRC=false,active=false;int at=0,rotation=0;double hp=100,fuelItems=0,explosiveItems=0,burnRemaining=0,ammo=0;J extra=J::object();};
+struct Mount{std::string type,kind,side,ammoType="ammo";J burnKind;bool starterRC=false,hasThrust=false;double active=0;V2 thrustDirection;int at=0,rotation=0;double hp=100,fuelItems=0,explosiveItems=0,burnRemaining=0,ammo=0;J extra=J::object();};
 struct Keys{bool w=false,a=false,s=false,d=false,up=false,down=false,left=false,right=false,space=false,shift=false;
  static Keys from(const J& k);bool moveRight()const{return d||right;}bool moveLeft()const{return a||left;}bool upKey()const{return w||up;}bool downKey()const{return s||down;}};
 struct Crew{std::string id,name,rank="guest";b2Body* body=nullptr;Keys keys;bool climbing=false,piloting=false,jumpWas=false,grounded=false,noclip=false,admin=false,sandbox=false;
@@ -164,6 +166,33 @@ struct Ship{
  int loaderGive(Tile& t,std::pair<int,int> c,J& stack);bool loaderDrop(Tile& t,const J& stack,std::pair<int,int> output,std::pair<int,int> input);void tickLoaders(double dt);
  bool startRecycle(Tile& f,const std::string& type,int count);void finishRecycle(Tile& f);void dropRecycled(Tile& f,const J& st);void tickRecyclers(double dt);void recycleCarried(Crew& c,Tile& f);
  bool shredAt(Crew& c,V2 p);void repairAt(Crew& c,std::pair<int,int> cell);const Tile* nearComms(V2 p)const;bool commsCheck(const std::string& id);bool launchCargo(Mount& m,const std::string& type,int count);
+ // ---- the exterior (game.js piloting and docking, room-runtime.js's zone link; stage 7)
+ std::string zone;                 // the zone this ship is in
+ struct Dock{bool on=false;std::string side;double at=0,lo=0,hi=0;bool range=false;};
+ Dock docked;                      // berthed in a Freeport (the hull is then static)
+ bool shipStatic=false;            // ship.getType()==='static'
+ V2 shipVel;double shipMass=0,shipDamping=.15,undockCooldown=0;bool zonePlaced=false,shipNoclip=false;
+ using Push=ShipPush;std::vector<Push> shipForces,shipImpulses;
+ struct Kick{int n=0;double x=0,y=0;};Kick shipKick;int posePass=0;
+ Zone* outside=nullptr;            // the zone's shared world (the bus sets it)
+ std::function<std::vector<OtherShip>()> otherShips;   // occupiedByShips (the bus's other ships in this zone)
+ const J& zoneDefHere()const;
+ ShipExt shipExtents()const;
+ double fixtureMass()const;        // planck's mass of the hull's own fixtures (shell and mounts), as resetMassData gives it
+ void updateShipMass();
+ void setShipType(bool dynamic);
+ V2 thrusterDirection(const Mount& m,V2 requested)const;
+ void pilot(Crew& c,double dt);
+ static V2 dockNormal(const std::string& side);
+ void snapDock(const DockRect* rect,const std::string& side);
+ void releaseDock();
+ void checkDock();
+ bool shipClashes(V2 p)const;
+ J exterior(bool keep);
+ void setPose(double x,double y,double vx,double vy,double kx,double ky);
+ void noteKick(double dx,double dy){shipKick.n++;shipKick.x+=dx;shipKick.y+=dy;}
+ bool clearSpawnSpot();
+ void arriveInZone();              // initialize's last part: a ship loading in a Freeport is never docked, and is moved off a pier
  // commands (room-runtime command): the parts ported so far
  void command(const std::string& id,const J& msg);
  Tile* fabFor(Crew& m,const J& msg);

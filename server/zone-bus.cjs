@@ -32,7 +32,7 @@ class ZoneBus{
  // Hooks handed to createRoom(saved, hooks) for one room record.
  // occupiedByShips asks the other simulating ships for their live position, so two ships arriving in the same
  // tick still see each other.
- hooksFor(room){return {occupiedByShips:id=>{const out=[];for(const r of this.lastRooms||[]){if(r===room||!r.game)continue;try{const x=r.game.zone.exterior();if(x.zone===id)out.push({x:x.x,y:x.y,ext:x.ext});}catch{}}return out;},authoritativeZone:id=>{const z=this.zone(id);return z&&{seed:z.seed,grid:z.grid,mined:[...z.mined],regenIn:z.regenIn,resetIn:z.resetIn};},zoneEvent:e=>this.queue.push({room,e}),authoritativeMission:()=>this.mission,
+ hooksFor(room){return {occupiedByShips:id=>{const out=[];for(const r of this.lastRooms||[]){if(r===room||!r.game)continue;try{const x=r.game.zone.exterior(true);if(x.zone===id)out.push({x:x.x,y:x.y,ext:x.ext});}catch{}}return out;},authoritativeZone:id=>{const z=this.zone(id);return z&&{seed:z.seed,grid:z.grid,mined:[...z.mined],regenIn:z.regenIn,resetIn:z.resetIn};},zoneEvent:e=>this.queue.push({room,e}),authoritativeMission:()=>this.mission,
   zoneLink:{fire:list=>this.simOf(room)?.api.zsFire(room.id,list),addLoot:(type,x,y,count,vx,vy)=>this.simOf(room)?.api.zsAddLoot(type,x,y,count,vx,vy,2),claim:(x,y,allow)=>this.simOf(room)?.api.zsClaimLoot(room.id,x,y,allow)??null,snapshot:()=>this.simSnapshot(this.simOf(room)),dev:(op,species)=>this.simOf(room)?.api.zsDev(op,species,room.id)}};}
  simOf(room){for(const sim of this.sims.values())if(sim.api.fleet.has(room.id))return sim;return null;}
  roomById(id){return (this.lastRooms||[]).find(r=>r.id===id)||null;}

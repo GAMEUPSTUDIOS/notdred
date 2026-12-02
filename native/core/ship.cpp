@@ -21,6 +21,8 @@ Keys Keys::from(const J& k){Keys o;if(!k.is_object())return o;auto b=[&](const c
 
 Ship::Ship(const J& saved){load(saved);}
 void Ship::load(const J& saved){
+ {const std::string z=saved.is_object()?val(saved,"zone",""):"";zone=data().zones.contains(z)?z:data().startZone;}
+ docked=Dock();shipStatic=false;shipVel={0,0};shipMass=0;shipDamping=.15;undockCooldown=0;
  if(saved.is_object()&&saved.contains("bounds")&&saved["bounds"].is_object()){const J& b=saved["bounds"];bounds.l=val(b,"l",-5);bounds.r=val(b,"r",5);bounds.t=val(b,"t",-4);bounds.b=val(b,"b",3);}
  b2BodyDef d;interior=inside->w.CreateBody(&d);
  rebuildShell();
@@ -109,6 +111,7 @@ void Ship::load(const J& saved){
  // Ejectors were tiles once: each becomes the hull attachment on the wall it faced (or drops as an item).
  {std::vector<std::string> ej;for(auto& [k,t]:terrain)if(t.type=="ejector")ej.push_back(k);for(auto& k:ej){Tile* t=terrain.get(k);V2 c{t->x,t->y};int r=t->rotation;if(r==0)c.y=bounds.t;else if(r==1)c.x=bounds.r;else if(r==2)c.y=bounds.b;else c.x=bounds.l;
    V2 at{t->x,t->y};if(t->f){interior->DestroyFixture(t->f);skinDirty=true;}terrain.erase(k);Mount m;if(mountAt(c,"ejector",m)&&mountValid(m))mounts.push_back(m);else scatter("ejector",1,at);}}
+ arriveInZone();
 }
 Ship::~Ship(){}
 b2Fixture* Ship::makeDoorFixture(int x,int y,int r,const std::string& access){auto s=doorBox(x,y,r);return fixture(s,.2f,DOOR_BIT,doorMask(access));}
@@ -247,7 +250,7 @@ static double accelerate(double v,double target,double amount){return v<target?s
 // sleeping body to a non-zero velocity wakes it even when the change is tiny.
 static void setVel(b2Body* b,V2 v){setVelocity(b,v);if((v.x!=0||v.y!=0)&&!b->IsAwake())b->SetAwake(true);}
 // stepController (controller.js), on foot. Piloting (thrusters) comes with the exterior.
-void Ship::stepController(Crew& c,double dt){if(c.piloting){/* TODO stage 7: thrusters (the exterior) */setTransform(c.body,{(double)helm.x,helm.y-.15});c.jumpWas=c.keys.space;return;}b2Body* player=c.body;
+void Ship::stepController(Crew& c,double dt){if(c.piloting){pilot(c,dt);c.jumpWas=c.keys.space;return;}b2Body* player=c.body;
  V2 p=vv(player->GetPosition()),v=vv(player->GetLinearVelocity());const Keys& k=c.keys;
  const int move=(k.moveRight()?1:0)-(k.moveLeft()?1:0);const bool up=k.upKey(),down=k.downKey();
  if(!c.manning.empty()&&(move||up||down||k.space))c.manning.clear();
@@ -267,10 +270,12 @@ void Ship::clampToLadder(Crew& c){if(!c.climbing)return;double lo=1e18,hi=-1e18;
  if(!any)return;V2 p=vv(c.body->GetPosition());double y=clamp(p.y,lo-1.13,hi+.4);if(y!=p.y){setTransform(c.body,{c.ladderX,y});setVel(c.body,{0,0});}}
 // One tick (game.js step + room-runtime serverCrewStep/serverCrewAfterStep), the parts ported so far.
 void Ship::tick(double dt){clock+=dt;
- syncMachines();mergeTouchingCargo();tickHullLeaks();/* TODO stage 7: tickZone, tickEjectors */tickRecyclers(dt);tickTrashDecay(dt);/* TODO stage 7: updateShipMass, tickShields */tickFabricators(dt);tickPushers(dt);tickLoaders(dt);
+ syncMachines();mergeTouchingCargo();tickHullLeaks();/* TODO stage 7: tickZone, tickEjectors */tickRecyclers(dt);tickTrashDecay(dt);updateShipMass();/* TODO stage 7: tickShields */tickFabricators(dt);tickPushers(dt);tickLoaders(dt);
  for(auto& e:effects)e["life"]=e["life"].get<double>()-dt;{J kept=J::array();for(auto& e:effects)if(e["life"].get<double>()>0)kept.push_back(e);effects=kept;}
+ undockCooldown=std::max(0.0,undockCooldown-dt);for(auto& m:mounts)m.active=0;
  for(auto& [id,c]:crew){actor=&c;c.inputAge+=dt;if(c.inputAge>.5){c.keys=Keys();c.pusherHeld=false;}c.ladderCooldown=std::max(0.0,c.ladderCooldown-dt);
   if(c.sandbox&&c.buildJob.is_object())c.buildJob["elapsed"]=c.buildJob["duration"];tickBuild(c,dt);if(c.pusherHeld&&c.tool=="pusher"&&!c.piloting)pushAt(c,c.mouse,dt);stepController(c,dt);}actor=nullptr;
+ if(val(zoneDefHere(),"kind","")=="safe")checkDock();
  syncSkin();inside->step(dt);tickSafeguards(dt);
  const double maxSpeed=data().raw.at("SAFETY").at("maxCrewSpeed").get<double>();
  for(auto& [id,c]:crew){clampToLadder(c);if(c.piloting)continue;b2Body* b=c.body;V2 p=vv(b->GetPosition()),v=vv(b->GetLinearVelocity());

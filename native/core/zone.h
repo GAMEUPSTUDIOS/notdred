@@ -23,6 +23,12 @@ struct RockChunk{std::unordered_set<std::string> cells;b2Body* body=nullptr;bool
 struct Portal{std::string to;double x=0,y=0;bool mission=false;};
 struct Boulder{std::string id;b2Body* body=nullptr;double r=0;bool sentRest=false;};
 struct WorldLoot{std::string type;int count=1;b2Body* body=nullptr;double grace=0;long nid=0;};
+// A push on a hull, in ship coordinates (room-runtime records thrust and knocks this way for the zone).
+struct ShipPush{double fx=0,fy=0,px=0,py=0;};
+// What a ship's room tells its zone each tick (room-runtime exterior()).
+struct ShipInfo{double x=0,y=0,vx=0,vy=0;ShipExt ext;double size=0,mass=0,damping=NAN;bool docked=false,noclip=false;std::string name;};
+// A ship's hull in the zone's world (server/zone-runtime.js fleet): one box over its outline.
+struct FleetShip{std::string id,name;b2Body* body=nullptr;ShipExt ext;double size=0,mass=100,damping=.55,kx=0,ky=0;bool docked=false,noclip=false;std::vector<ShipPush> forces,impulses;};
 struct DockRect{double x0,y0,x1,y1;std::string part;};
 struct FreeportLayout{double w=0,h=0;std::vector<DockRect> docks,walls;std::vector<std::pair<V2,V2>> corners;};
 struct Zone{
@@ -66,6 +72,18 @@ struct Zone{
  J boulderState(bool all);
  struct Exposed{Rock* r;V2 open;int dx,dy;};
  std::vector<Exposed> exposedRocks();
+ // ---- the fleet (server/zone-runtime.js): every ship's hull in this zone
+ OMap<std::string,FleetShip> fleet;double clock=0;
+ void shipBox(FleetShip& f);
+ void shipNoclipApply(FleetShip& f);
+ bool zsAddShip(const std::string& id,const ShipInfo& s);
+ bool zsRemoveShip(const std::string& id,ShipInfo* out=nullptr);
+ void zsUpdateShip(const std::string& id,const ShipInfo& s);
+ void zsPlaceShip(const std::string& id,const ShipInfo& s);
+ void zsForces(const std::string& id,std::vector<ShipPush> forces,std::vector<ShipPush> impulses);
+ bool zsShip(const std::string& id,ShipInfo& pose,double& kx,double& ky);
+ void zsStep(double dt);
+ void mergeTouchingLoot();int mergePass=0;
  // ---- treasure (missions.js)
  const std::vector<std::string>& treasureRanks();
  int treasureTarget()const;
