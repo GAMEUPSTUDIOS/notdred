@@ -28,7 +28,7 @@ Tile& Ship::spawnMachine(const std::string& type,V2 p,const J& fields,const std:
 void Ship::syncMachines(){for(auto& [k,t]:terrain)if(t.body){int w,h;sizeOf(t.type,w,h);V2 p=t.mpos;t.x=p.x-(w-1)/2.0;t.y=p.y-(h-1)/2.0;}}
 static bool among(const std::string& t,std::initializer_list<const char*> l){for(const char* s:l)if(t==s)return true;return false;}
 bool Ship::machineSpace(const std::string& type,V2 p,const Crew* standing)const{int w,h;sizeOf(type,w,h);const double hw=w/2.0,hh=h/2.0;
- if(p.x-hw<bounds.l+.5||p.x+hw>bounds.r-.5||p.y-hh<bounds.t+.5||p.y+hh>bounds.b-.5)return false;
+ if(p.x-hw<bounds.l+.5||p.x+hw>bounds.r-.5||p.y-hh<bounds.t+.48||p.y+hh>bounds.b-.5)return false;   // set .01 above its support: may poke .01 into the roof (v76)
  for(int x=(int)jsRound(p.x-hw+.5);x<=(int)jsRound(p.x+hw-.5);x++)for(int y=(int)jsRound(p.y-hh+.5);y<=(int)jsRound(p.y+hh-.5);y++){if(blocks.has(key(x,y)))return false;const Tile* t=terrainAt(x,y);if(t&&!among(t->type,{"ladder","walkway","net","sign"}))return false;}
  for(auto [cx,cy]:helmCells())if(std::fabs(cx-p.x)<hw+.5&&std::fabs(cy-p.y)<hh+.5)return false;
  if(standing){V2 q=vv(standing->body->GetPosition());if(std::fabs(q.x-p.x)<hw+.24&&std::fabs(q.y-p.y)<hh+.63)return false;}
