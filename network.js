@@ -103,6 +103,9 @@ function applyNetItems(s){
   for(const id of s.itemsGone||[]){const it=netItemsById.get(id);if(it){inside.destroyBody(it.body);netItemsById.delete(id);}}
   for(const [id,type,count,x,y,angle,vx,vy] of [...(s.itemsFull||[]),...(s.itemsUp||[])]){let it=netItemsById.get(id);if(it&&it.type!==type){inside.destroyBody(it.body);it=null;}
    if(!it){it=spawnItem(type,V(x,y),V(0,0),count);it.body.setType('kinematic');netItemsById.set(id,it);}it.type=type;it.count=count;it.body.setTransform(V(x,y),angle||0);it.body.setLinearVelocity(V(vx||0,vy||0));it.body.setAngularVelocity(0);}
+  /* stacks this page made from a plain list (the first snapshot after joining, or a layout rebuild) aren't in the map:
+     remove their bodies too, or they stay behind as solid, invisible copies that crew walk into */
+  {const keep=new Set([...netItemsById.values()].map(i=>i.body));for(const it of items)if(!keep.has(it.body)&&!it.body.m_destroyed)inside.destroyBody(it.body);}
   items.length=0;for(const it of netItemsById.values())items.push(it);return;}
  if(!s.items)return;for(const it of netItemsById.values())if(!it.body.m_destroyed)inside.destroyBody(it.body);netItemsById.clear();for(let k=items.length-1;k>=0;k--)if(items[k].body.m_destroyed)items.splice(k,1);
  while(items.length>s.items.length)inside.destroyBody(items.pop().body);s.items.forEach((i,n)=>{if(!items[n])spawnItem(i.type,V(i.x,i.y),V(0,0),i.count);const t=items[n];t.type=i.type;t.count=i.count;t.body.setTransform(V(i.x,i.y),i.angle||0);t.body.setLinearVelocity(V(i.v?.x||0,i.v?.y||0));});}
@@ -112,6 +115,7 @@ function applyNetLoot(s){
   if(s.lootFull){const keep=new Set(s.lootFull.map(r=>r[0]));for(const [id,w] of netLootById)if(!keep.has(id)){world.destroyBody(w.body);netLootById.delete(id);}}
   for(const id of s.lootGone||[]){const w=netLootById.get(id);if(w){world.destroyBody(w.body);netLootById.delete(id);}}
   for(const [id,type,count,x,y,vx,vy] of [...(s.lootFull||[]),...(s.lootUp||[])]){let w=netLootById.get(id);if(!w){const before=worldLoot.length;w=addWorldLoot(type,V(x,y),1,V(0,0));w.body.setType('kinematic');worldLoot.length=before;netLootById.set(id,w);}w.type=type;w.count=count;w.body.setTransform(V(x,y),0);w.body.setLinearVelocity(V(vx||0,vy||0));w.body.setAngularVelocity(0);}
+  {const keep=new Set([...netLootById.values()].map(w=>w.body));for(const w of worldLoot)if(!keep.has(w.body)&&!w.body.m_destroyed)world.destroyBody(w.body);}
   worldLoot.length=0;for(const w of netLootById.values())worldLoot.push(w);return;}
  const loot=s.zoneData?.[s.zone]?.loot;if(!loot)return;for(const w of netLootById.values())if(!w.body.m_destroyed)world.destroyBody(w.body);netLootById.clear();for(let k=worldLoot.length-1;k>=0;k--)if(worldLoot[k].body.m_destroyed)worldLoot.splice(k,1);
  while(worldLoot.length>loot.length)world.destroyBody(worldLoot.pop().body);loot.forEach((i,n)=>{const w=worldLoot[n]??(worldLoot[n]=addWorldLoot(i.type,V(i.x,i.y),1,V(0,0)));w.type=i.type;w.count=i.count;w.body.setTransform(V(i.x,i.y),0);w.body.setLinearVelocity(V(i.vx||0,i.vy||0));});}
