@@ -2,7 +2,9 @@
 # notdred network helper (run as root by install.sh, then every 15 minutes by notdred-net.timer). It keeps three things
 # right without you configuring anything:
 #   1. the public name — your own hostname (NOTDRED_DOMAIN=name.ddns.net), or with NOTDRED_DOMAIN=auto a name made from
-#      this server's public IP: 96-126-108-134.sslip.io (sslip.io answers any such name with that IP; no account);
+#      this server's public IP: notdred-96-126-108-134.sslip.io (sslip.io answers any name that ends in an IP written
+#      with dashes with that IP, whatever comes before it; no account, no API key). The older name without notdred-
+#      (96-126-108-134.sslip.io) keeps working, so links already shared don't break;
 #   2. Caddy's site for that name (HTTPS from Let's Encrypt, forwarding to the game on 127.0.0.1:8080; plain http only
 #      for classic mode) — rewritten and reloaded when the name changes (a home IP that changed);
 #   3. port forwarding on a home router (UPnP, via miniupnpc's upnpc): ports 80 and 443 to this machine, renewed each
@@ -35,14 +37,15 @@ if [ -n "$pub" ] && [ "$pub" != "$local_ip" ] && private "$local_ip"; then
 else status+=("network: this machine has the public IP itself (a VPS) — nothing to forward"); fi
 
 # ---- 1/2. The name and Caddy's site --------------------------------------------------------------------------------
-name="${DOMAIN:-}"
-if [ "$name" = auto ]; then [ -n "$pub" ] && name="$(printf '%s' "$pub" | tr . -).sslip.io" || name=""; fi
+name="${DOMAIN:-}";also=""
+if [ "$name" = auto ]; then if [ -n "$pub" ]; then dashed="$(printf '%s' "$pub" | tr . -)";name="notdred-$dashed.sslip.io";also="$dashed.sslip.io";else name="";fi;fi
 if [ -n "$name" ] && command -v caddy > /dev/null 2>&1; then
+  sites="$name";plain="http://$name";[ -n "$also" ] && sites="$name, $also" && plain="http://$name, http://$also"
   want="$(cat <<CADDY
-$name {
+$sites {
 	reverse_proxy 127.0.0.1:8080
 }
-http://$name {
+$plain {
 	@classic path /classic /classic/*
 	handle @classic {
 		reverse_proxy 127.0.0.1:8080

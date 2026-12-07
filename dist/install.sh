@@ -9,7 +9,7 @@
 # Options (environment variables, before "bash"):
 #   NOTDRED_SERVICE=1         Linux servers/VPS: install it as a system service instead — starts at boot, restarts if it
 #                             stops, updates itself every night at 04:30 — and print where to find the link and token
-#   NOTDRED_DOMAIN=auto       no domain needed: a free name from this server's public IP (96-126-108-134.sslip.io),
+#   NOTDRED_DOMAIN=auto       no domain needed: a free name from this server's public IP (notdred-96-126-108-134.sslip.io),
 #                             HTTPS, firewall, and port forwarding on a home router (UPnP) — all automatic
 #   NOTDRED_DOMAIN=name.ddns.net  your own domain or No-IP hostname (pointed at this server): installs the service,
 #                             Caddy with automatic HTTPS (Let's Encrypt) in front of it, and a firewall (SSH, 80,
@@ -197,7 +197,7 @@ UNIT
     if have ufw || $SUDO apt-get install -y ufw < "$TTY" > /dev/null; then
       $SUDO ufw allow OpenSSH > /dev/null 2>&1 || $SUDO ufw allow 22/tcp > /dev/null; SSHP="$(printf '%s' "${SSH_CONNECTION:-}" | awk '{print $4}')"; [ -n "$SSHP" ] && $SUDO ufw allow "$SSHP/tcp" > /dev/null; $SUDO ufw allow 80/tcp > /dev/null; $SUDO ufw allow 443/tcp > /dev/null; $SUDO ufw --force enable > /dev/null
     fi
-    # The network helper (scripts/net-setup.sh): the name (auto → <your-ip>.sslip.io), Caddy's site, and port forwarding
+    # The network helper (scripts/net-setup.sh): the name (auto → notdred-<your-ip>.sslip.io), Caddy's site, and port forwarding
     # on a home router (UPnP) — now and every 15 minutes. If the router can't forward, a Cloudflare quick tunnel
     # (notdred-tunnel.service) carries players in meanwhile.
     printf 'DOMAIN=%s\n' "$DOMAIN" | $SUDO tee /etc/notdred-net.env > /dev/null
