@@ -156,3 +156,53 @@ table.leaderboard{border-collapse:collapse;width:100%;margin:8px 0}table.leaderb
 #lobby .shiprow.newship{background:#2b2f3a;border-bottom:3px solid #0a1a3c}
 #lobby .shiprow .deleteship{background:#5a2724;border:1px solid #c5605a;color:#ffd6d3;border-radius:2px;font-size:12px;padding:1px 8px;width:auto;height:auto}
 #lobby .shipempty{color:#dfe8ff;padding:14px}
+
+/* ---- Phones and tablets (modules/touch.js puts .touch on the body). The desktop page is untouched. ---- */
+#touchui,.touchhelp{display:none}.touchswitch{margin-top:6px;font-size:13px;padding:5px 8px}
+body.touch{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--up:0px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;position:fixed;inset:0}
+body.touch *{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body.touch canvas#game{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+body.touch input,body.touch textarea{-webkit-user-select:text;user-select:text}
+body.touch #touchui{display:block;position:fixed;inset:0;pointer-events:none;z-index:30}body.touch #touchui[hidden]{display:none}
+#touchui>*{pointer-events:auto;touch-action:none}
+.tstick{position:absolute;left:calc(14px + var(--sl));bottom:calc(14px + var(--sb) + var(--up));width:132px;height:132px;border-radius:50%;background:radial-gradient(#ffffff10,#ffffff26);border:2px solid #ffffff55;box-shadow:inset 0 0 0 1px #0006}
+.tknob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:linear-gradient(#b6bec3,#7d868c);border:2px outset #d4d9db;box-shadow:0 2px 6px #0008}
+.tpad{position:absolute;right:0;bottom:0;width:0;height:0;pointer-events:none}
+.tbtn{position:fixed;pointer-events:auto;width:52px;height:52px;border-radius:50%!important;padding:0;font:bold 12px Arial,sans-serif;color:#fff;background:linear-gradient(#527975,#304e4b)!important;border:2px outset #6d8a87!important;opacity:.88;text-shadow:1px 1px #000}
+.tbtn.down{filter:brightness(1.5);border-style:inset!important}.tbtn[hidden]{display:none}
+.tbig{width:82px;height:82px;font-size:15px;right:calc(14px + var(--sr));bottom:calc(14px + var(--sb) + var(--up));background:linear-gradient(#6bab61,#3a6f35)!important;border-color:#94c98a!important}
+.tbtn:nth-child(2){right:calc(108px + var(--sr));bottom:calc(16px + var(--sb) + var(--up))}
+.tbtn:nth-child(3){right:calc(28px + var(--sr));bottom:calc(108px + var(--sb) + var(--up));font-size:22px}
+.tbtn:nth-child(4){right:calc(96px + var(--sr));bottom:calc(84px + var(--sb) + var(--up))}
+.tbtn:nth-child(5){right:calc(170px + var(--sr));bottom:calc(16px + var(--sb) + var(--up));width:48px;height:48px}
+.tbtn.ttoggle.on{background:linear-gradient(#e0c84a,#8d7a1f)!important;border-color:#f2e28b!important;color:#111;text-shadow:none}
+.tleave{right:calc(28px + var(--sr));bottom:calc(172px + var(--sb) + var(--up));background:linear-gradient(#a34440,#5c2323)!important;border-color:#96524e!important}
+.tbtn:nth-child(7){right:calc(164px + var(--sr));bottom:calc(80px + var(--sb) + var(--up));width:46px;height:46px;font-size:11px}
+.tbtn:nth-child(8){right:calc(96px + var(--sr));bottom:calc(150px + var(--sb) + var(--up));width:46px;height:46px;font-size:11px}
+.tmenu{position:absolute;left:calc(8px + var(--sl));top:40px;width:44px;height:40px;font:bold 22px Arial;background:linear-gradient(#33434d,#202d36)!important;border:2px outset #67747b!important;color:#fff}
+.tturn{position:absolute;left:50%;top:76px;transform:translateX(-50%);background:#202d37ed;border:1px solid #67747b;padding:6px 10px;font:bold 12px Arial;color:#ffff54;white-space:nowrap}.tturn[hidden]{display:none}.tturn button{margin-left:8px;padding:2px 10px;font-size:12px}
+/* the desktop chrome, made to fit */
+body.touch header{padding-left:calc(10px + var(--sl));padding-right:calc(10px + var(--sr))}body.touch #help span{display:none}body.touch #help{padding:4px 10px;font-size:15px}
+body.touch .telemetry{display:none;top:86px;left:calc(8px + var(--sl))}body.touch.tinfo .telemetry{display:block}
+body.touch .bottom-note{display:none}
+body.touch footer{bottom:calc(8px + var(--sb));width:min(330px,calc(100vw - 460px - var(--sl) - var(--sr)));min-width:260px}
+body.touch .toolbox{padding:3px!important}body.touch .toolbox:before{display:none}body.touch .toolbox button{height:54px!important;min-width:0}
+body.touch .toolbox button.tmoving{outline:3px solid #ffef5a;outline-offset:-3px;animation:tpulse .6s infinite alternate}@keyframes tpulse{to{filter:brightness(1.4)}}
+body.touch #hint{bottom:calc(74px + var(--sb));max-width:92vw;white-space:normal;text-align:center}
+body.touch nav{display:none}
+body.touch.tmenuopen nav{display:flex;flex-direction:column;flex-wrap:nowrap;position:fixed;left:calc(8px + var(--sl));top:84px;right:auto;bottom:auto;max-height:calc(100% - 96px);overflow:auto;width:230px;max-width:calc(100vw - 16px);gap:6px;padding:8px;background:#202d37f2;border:1px solid #67747b;z-index:60;justify-content:flex-start}
+body.touch.tmenuopen nav button,body.touch.tmenuopen nav a{padding:10px!important;font-size:14px;text-align:left;flex-shrink:0}
+body.touch dialog{max-width:94vw;max-height:88vh;padding:14px}body.touch h2{font-size:20px;margin:6px 0}body.touch dialog p{font-size:12px;line-height:1.45}
+body.touch #guide{width:600px}body.touch .touchhelp{display:block}body.touch .touchhelp h3{margin:10px 0 0;color:#ffff54}body.touch #leaderboard{min-width:0}
+body.touch #motdpanel{top:86px;width:min(300px,70vw);font-size:13px;padding:8px 10px}body.touch .motdhead h3{font-size:16px}
+body.touch #netbadge{top:34px;font-size:11px;max-width:min(260px,46vw)}
+body.touch #chatlog{left:calc(12px + var(--sl));bottom:calc(160px + var(--sb) + var(--up));width:min(380px,50vw);font-size:12px}
+body.touch #chatinput{top:40px;bottom:auto;left:50%;transform:translateX(-50%);width:min(460px,90vw);font-size:16px}
+body.touch #toast{max-width:90vw;white-space:normal;text-align:center}
+/* phones held upright: the hotbar takes the bottom row and the controls sit above it */
+@media (orientation:portrait){body.touch{--up:76px}body.touch footer{width:calc(100vw - 16px);min-width:0}body.touch #hint{bottom:calc(262px + var(--sb))}
+ body.touch .zone span{display:none}body.touch .brand{display:none}
+ body.touch #netbadge{left:calc(60px + var(--sl));transform:none;max-width:calc(100vw - 200px)}}
+/* small screens: the lobby in one column */
+@media (max-width:540px),(max-height:540px){body.touch #lobby aside{position:static;width:auto;min-height:0}body.touch #lobby main{margin:10px}body.touch #lobby .shipcards button{width:140px;height:150px;font-size:17px}body.touch #lobby .shipcards strong{font-size:60px}
+ body.touch .brand{font-size:12px!important}body.touch .zone{font-size:11px}}
