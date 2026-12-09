@@ -38,8 +38,12 @@ const PORTAL_RANGE = 12;
 // Combat and mission zones fit the biggest ships (80×80, SHIP_LIMITS): caves are generated ZONE_SCALE times bigger
 // than the 2019 maps (the same caverns, sampled finer, so edges stay 4 m rock tiles), and every reachable open space
 // fits a SHIP_CLEARANCE footprint (cells either side of centre: 10 → 21 cells = 84 m). Canary's open ring is 24 cells;
-// The Pits' hall and holes are laid out ZONE_SCALE times bigger. Bot counts doubled for the larger caves.
+// The Pits and Canary use MISSION_SCALE (below). Bot counts doubled for the larger caves.
 const ZONE_SCALE = 3, SHIP_CLEARANCE = [10, 10];
+// Mission zones are built twice as big again (MISSION_SCALE), so several 80×80 ships can fight in them at once: The
+// Pits' hall is 336 m tall and its holes 144–240 m wide; Canary's open ring is 256 m (three of the biggest ships side
+// by side) around a 400 m square of rock.
+const MISSION_SCALE = 6;
 const ZONES = {
   // Freeports: a square harbour with cut corners and four I-shaped piers (see freeportLayout in zones.js), big enough
   // for several 80×80 battleships to berth; the portal to the combat zone sits in the open water in the middle.
@@ -75,15 +79,15 @@ const ZONES = {
     blurb: 'Mission. PvP Enabled.', bg: '#3a2c27', shotGravity: 10, tiles: 'pits', arrival: 'entry',
     // A pit, not caves: a hazard-walled hall over three boulder-choked holes that fan out from the buried treasure.
     // Yank ammo pulls boulders out of the holes; punch shoves them away so you can shoot your way back up.
-    gen: {layout: 'pit', width: 61, height: 75, salt: 271828, oreChance: 0, treasure: 15, boulderRadius: [7, 19], scale: ZONE_SCALE, clear: SHIP_CLEARANCE},
-    bots: {red: 12, blue: 12}, portalsTo: ['sparrow', 'freeport3', 'sparrow']},   // three exits (ℵ32), all on the Sparrow side
+    gen: {layout: 'pit', width: 61, height: 51, hallTop: 3, salt: 271828, oreChance: 0, treasure: 15, boulderRadius: [14, 38], scale: MISSION_SCALE, clear: SHIP_CLEARANCE},
+    bots: {red: 24, blue: 24}, portalsTo: ['sparrow', 'freeport3', 'sparrow']},   // three exits (ℵ32), all on the Sparrow side
   // Canary: a tunneling mission. One giant square of rock (iron, turret ore, flux) with open space around it; flux
   // is rare at the edges and densest in the middle. Full of square bots ("dangerous, especially at close range", ℵ33)
   // that wake when shot ("activate after taking any amount of damage", ℵ33++). Like every mission it lasts 15 minutes.
   canary: {id: 'canary', name: 'Canary', kind: 'combat', mission: true, pvp: {},
     blurb: 'Mission. PvP Enabled.', bg: '#3d5560', shotGravity: 10, tiles: 'canary',
-    gen: {layout: 'block', width: 117, height: 117, ring: 24, clear: SHIP_CLEARANCE, salt: 314159, oreChance: 0, iron: .16, turretOre: .025, fluxEdge: .015, fluxCore: .6, coreRadius: .5, seekerChance: .03},
-    bots: {red: 8}, portalsTo: ['sparrow', 'freeport3']}
+    gen: {layout: 'block', width: 233, height: 233, ring: 64, clear: SHIP_CLEARANCE, salt: 314159, oreChance: 0, iron: .16, turretOre: .025, fluxEdge: .015, fluxCore: .6, coreRadius: .5, seekerChance: .03},
+    bots: {red: 16}, portalsTo: ['sparrow', 'freeport3']}
 };
 // Each Freeport belongs to one zone: Freeport I ↔ Finch I, Freeport II ↔ Finch II, Freeport III ↔ Sparrow I. Mission
 // zones open off Sparrow I (their gold portal is there), so their exits and their home are on the Sparrow side:
