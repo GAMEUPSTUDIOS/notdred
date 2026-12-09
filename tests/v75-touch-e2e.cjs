@@ -73,8 +73,8 @@ async function join(p,name,touch){p.on('dialog',d=>d.accept(name));await p.goto(
  await touch('touchStart',[[bx,by]]);await touch('touchEnd',[]);await p.waitForFunction(t=>slots[t]==='iron',to,{timeout:5000});
  assert.equal(await p.evaluate(f=>slots[f],from),null,'tapping another slot moves the stack there');
  // hints speak of taps
- await p.evaluate(()=>{el('hint').textContent='Click the helm to pilot · B inventory · F2 dev menu';});await p.waitForTimeout(50);
- assert.equal(await p.evaluate(()=>el('hint').textContent),'Tap the helm to pilot','hints say tap');
+ await p.evaluate(()=>{el('toast').textContent='Click the helm to pilot · B inventory · F2 dev menu';});await p.waitForTimeout(50);
+ assert.equal(await p.evaluate(()=>el('toast').textContent),'Tap the helm to pilot','notices say tap');
  // held upright, the controls still fit: nothing overlaps the hotbar
  await p.setViewportSize({width:412,height:860});await p.waitForTimeout(400);
  const overlap=await p.evaluate(()=>{const f=document.querySelector('footer .toolbox').getBoundingClientRect();return [...document.querySelectorAll('#touchui .tbtn:not([hidden]),.tstick')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&!(r.right<=f.left||r.left>=f.right||r.bottom<=f.top||r.top>=f.bottom);}).map(e=>e.className);});

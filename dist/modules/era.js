@@ -51,16 +51,16 @@ const ZONES = {
     blurb: 'Safe Zone. Weapons Disabled.', bg: '#4b4b4b', shotGravity: 0, bots: {},
     portals: [{to: 'sparrow', x: 0, y: -28}]},
   finch: {id: 'finch', name: 'Finch I', kind: 'combat', pvp: null,
-    blurb: 'Red bots · mining caves', bg: '#447477', shotGravity: 10,
+    blurb: 'Weapons Enabled.', bg: '#447477', shotGravity: 10,
     // width/height/threshold/salt 117/67/.59/0 reproduce the original single Finch map exactly.
     gen: {width: 117, height: 67, threshold: .59, salt: 0, oreChance: .03, scale: ZONE_SCALE, clear: SHIP_CLEARANCE},
     bots: {red: 40}, portalsTo: ['freeport', 'sparrow']},
   finch2: {id: 'finch2', name: 'Finch II', kind: 'combat', pvp: {sizeFull: 110, sizeZero: 220},
-    blurb: 'Red bots · wider caves', bg: '#3f6676', shotGravity: 10,
+    blurb: 'Weapons Enabled.', bg: '#3f6676', shotGravity: 10,
     gen: {width: 125, height: 71, threshold: .57, salt: 7919, oreChance: .03, scale: ZONE_SCALE, clear: SHIP_CLEARANCE},   // PLACEHOLDER size/ore
     bots: {red: 48, silver: 12}, portalsTo: ['freeport2', 'sparrow']},                         // PLACEHOLDER count
   sparrow: {id: 'sparrow', name: 'Sparrow I', kind: 'combat', pvp: {},
-    blurb: 'DANGER · blue rammers · green flux bots', bg: '#5b4d5f', shotGravity: 10,
+    blurb: 'PvP Enabled.', bg: '#5b4d5f', shotGravity: 10,
     gen: {width: 133, height: 77, threshold: .565, salt: 15485863, oreChance: .09, scale: ZONE_SCALE, clear: SHIP_CLEARANCE}, // 3× Finch I ore (wiki)
     bots: {red: 16, silver: 8, blue: 28, green: 2}, portalsTo: ['finch', 'finch2', 'freeport3']}, // green: 2 (ℵ25)
   // Mission zones (ℵ33, 8 Oct 2019: "a mission system which starts a new mission zone every 45 minutes",
@@ -68,7 +68,7 @@ const ZONES = {
   // reachable while their mission runs: a gold portal opens in Sparrow I. The Pits keep their ℵ25
   // treasure rule (a new treasure block every 5 minutes) and ℵ32's extra portals. Sizes/bots are PLACEHOLDERS.
   pits: {id: 'pits', name: 'The Pits', kind: 'combat', mission: true, pvp: {},
-    blurb: 'MISSION · Buried treasure · dig through the boulders · full PvP', bg: '#3a2c27', shotGravity: 10, tiles: 'pits', arrival: 'entry',
+    blurb: 'Mission. PvP Enabled.', bg: '#3a2c27', shotGravity: 10, tiles: 'pits', arrival: 'entry',
     // A pit, not caves: a hazard-walled hall over three boulder-choked holes that fan out from the buried treasure.
     // Yank ammo pulls boulders out of the holes; punch shoves them away so you can shoot your way back up.
     gen: {layout: 'pit', width: 61, height: 75, salt: 271828, oreChance: 0, treasure: 4, boulderRadius: [7, 19], scale: ZONE_SCALE, clear: SHIP_CLEARANCE},
@@ -76,7 +76,7 @@ const ZONES = {
   // Canary: a tunneling mission. One giant square of rock (iron, turret ore, flux) with open space around it; flux
   // is rare at the edges and densest in the middle. Full of dormant seekers. Ends after 3 hours or once 90% is mined.
   canary: {id: 'canary', name: 'Canary', kind: 'combat', mission: true, pvp: {}, missionSeconds: 3 * 60 * 60, clearToEnd: .9,
-    blurb: 'MISSION · tunneling · flux is richest in the middle · beware seekers', bg: '#3d5560', shotGravity: 10, tiles: 'canary',
+    blurb: 'Mission. PvP Enabled.', bg: '#3d5560', shotGravity: 10, tiles: 'canary',
     gen: {layout: 'block', width: 117, height: 117, ring: 24, clear: SHIP_CLEARANCE, salt: 314159, oreChance: 0, iron: .16, turretOre: .025, fluxEdge: .015, fluxCore: .6, coreRadius: .5, seekerChance: .03},
     bots: {red: 8}, portalsTo: ['freeport', 'freeport2', 'freeport3']}
 };

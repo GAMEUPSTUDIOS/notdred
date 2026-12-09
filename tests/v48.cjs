@@ -20,19 +20,19 @@ assert.ok(run('payload.body.getPosition().x')>p1+1,'key removed: the payload is 
 // Signs and paint blocks.
 assert.ok(era.FABRICATORS.engineering.recipes.includes('sign')&&era.FABRICATORS.engineering.recipes.includes('paint'));
 const sx=x0+9,sy=fy;run(`addTerrain("sign",${sx},${sy},0);addTerrain("paint",${sx+1},${sy},0);`);
-assert.equal(run(`terrainAt({x:${sx+1},y:${sy}}).color`),era.PAINT_DEFAULT);assert.ok(run(`!!terrainAt({x:${sx+1},y:${sy}}).f`),'paint blocks are solid');assert.ok(run(`!terrainAt({x:${sx},y:${sy}}).f`),'signs are not');
+assert.equal(run(`paintCells.get(key(${sx+1},${sy})).color`),era.PAINT_DEFAULT);assert.ok(run(`!terrainAt({x:${sx+1},y:${sy}})`),'paint is the background layer, not a solid tile (v77)');assert.ok(run(`!terrainAt({x:${sx},y:${sy}}).f`),'signs are not');
 run(`bindCrew("cap");player.setTransform(V(${sx-1},${sy}),0);storeCrew();bindCrew("g");player.setTransform(V(${sx-1},${sy}),0);storeCrew();`);
 r.game.command('cap',{action:'sign',cell:{x:sx,y:sy},text:'2 RC for 1 crystal\u0007'});r.game.command('cap',{action:'paint',cell:{x:sx+1,y:sy},color:'#FF8800'});
-assert.equal(run(`terrainAt({x:${sx},y:${sy}}).text`),'2 RC for 1 crystal ','text kept, control characters removed');assert.equal(run(`terrainAt({x:${sx+1},y:${sy}}).color`),'#ff8800');
-r.game.command('cap',{action:'paint',cell:{x:sx+1,y:sy},color:'red; background:url(x)'});assert.equal(run(`terrainAt({x:${sx+1},y:${sy}}).color`),'#ff8800','bad colours refused');
+assert.equal(run(`terrainAt({x:${sx},y:${sy}}).text`),'2 RC for 1 crystal ','text kept, control characters removed');assert.equal(run(`paintCells.get(key(${sx+1},${sy})).color`),'#ff8800');
+r.game.command('cap',{action:'paint',cell:{x:sx+1,y:sy},color:'red; background:url(x)'});assert.equal(run(`paintCells.get(key(${sx+1},${sy})).color`),'#ff8800','bad colours refused');
 r.game.command('g',{action:'sign',cell:{x:sx,y:sy},text:'vandal'});r.game.command('g',{action:'paint',cell:{x:sx+1,y:sy},color:'#000000'});
-assert.equal(run(`terrainAt({x:${sx},y:${sy}}).text`),'2 RC for 1 crystal ','guests cannot edit signs');assert.equal(run(`terrainAt({x:${sx+1},y:${sy}}).color`),'#000000','anyone can paint');r.game.command('cap',{action:'paint',cell:{x:sx+1,y:sy},color:'#ff8800'});
+assert.equal(run(`terrainAt({x:${sx},y:${sy}}).text`),'2 RC for 1 crystal ','guests cannot edit signs');assert.equal(run(`paintCells.get(key(${sx+1},${sy})).color`),'#000000','anyone can paint');r.game.command('cap',{action:'paint',cell:{x:sx+1,y:sy},color:'#ff8800'});
 assert.equal(run('(()=>{bindCrew("g");giveItem("sign",1);return validity({x:'+(sx+2)+',y:'+sy+'},"sign")})()'),'Guests cannot place signs.');
 r.game.command('cap',{action:'sign',cell:{x:sx,y:sy},text:'x'.repeat(500)});assert.equal(run(`terrainAt({x:${sx},y:${sy}}).text.length`),era.SIGN_MAX,'capped length');
 r.game.command('cap',{action:'sign',cell:{x:sx,y:sy},text:'FOR TRADE'});
 // Saved, restored, and sent to other ships.
 const sv=codec.decode(codec.encode(JSON.parse(JSON.stringify(run('state()')))));const r2={};r2.game=createRoom(sv,{});r2.game.join('c2','Cap',true,'captain');
-assert.equal(r2.game.run(`terrainAt({x:${sx},y:${sy}}).text`),'FOR TRADE');assert.equal(r2.game.run(`terrainAt({x:${sx+1},y:${sy}}).color`),'#ff8800');
+assert.equal(r2.game.run(`terrainAt({x:${sx},y:${sy}}).text`),'FOR TRADE');assert.equal(r2.game.run(`paintCells.get(key(${sx+1},${sy})).color`),'#ff8800');
 const L=r.game.zone.exteriorLayout();assert.ok(L.terrain.some(t=>t[0]==='sign'&&t[4]?.text==='FOR TRADE')&&L.terrain.some(t=>t[0]==='paint'&&t[4]?.color==='#ff8800'),'other ships see the text and colour');
 console.log('PASS: pusher beams stop at and act on the first object (a stack shields what is behind it); signs (crew/captain; guests can\'t place them) and paint blocks (anyone), cleaned text and colours, saved, shown to other ships.');
 process.exit(0);

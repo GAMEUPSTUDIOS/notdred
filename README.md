@@ -151,7 +151,7 @@ PvP rules, missions, regeneration and the 3-hour reset work as before, decided o
 
 - **Pusher beams are blocked by the first thing in their path**, a solid tile or an object (item stack, expando box, crew member), and push or pull only that object. Anything sitting in a beam shields what's behind it, which is what item-logic builds (gates, vending and trading machines) rely on. Beams still pass glass, walkways, item nets and ladders.
 - **Signs** (Engineering fabricator): a tile showing a short text label above it (up to 80 characters). Crew and the captain click one to edit it; guests can't place signs.
-- **Paint blocks** (Engineering fabricator): solid blocks in any colour. Anyone aboard can click one to pick from a basic palette, a colour picker, or any hex code (`#rrggbb`).
+- **Paint blocks** (Engineering fabricator): any colour. Since v77 they paint the ship's background and are no longer solid (see v77). Anyone aboard can click one to pick from a basic palette, a colour picker, or any hex code (`#rrggbb`).
 - Both use the game's own sprites (sign, color panel), save with the ship and show on other ships. Recipes (1 iron each) are placeholders.
 
 ## Massive battleships and item logic (v47)
@@ -226,6 +226,12 @@ Neither is ever switched on by itself; the page only offers them.
   - **Frame rate (v57):** the page keeps several picture requests in flight (3, or 2 in IE ≤ 7, which opens only two connections per server) and the server hands each its own newer frame, so the frame rate is no longer capped at one picture per round trip: with 60 ms to the server it's ~30 fps (was 15), with 120 ms ~23 (was ~8).
   - **Manage ship (v57):** the right-hand *Manage ship* box shows the ship name (captains rename it), who can join (public / private) with the invite links for classic and the full game, everyone who's been aboard with their rank (captains set ranks, kick, ban/unban; crew vote-kick guests), and the ship log.
   - **notdred.exe** includes classic mode and listens on your home network too: its window prints `http://<this PC's address>:8080/classic` for old computers in the house (Windows may ask to allow it through the firewall the first time — allow it on private networks).
+
+## Paint is the background; plainer screens (v77)
+- **Paint blocks paint the ship's background.** A painted cell is a flat colour on the back layer, with no block sprite on it. It isn't solid: crew, items and beams pass through it, and a ladder, walkway, block or machine can stand on a painted cell. Dismantling takes off whatever stands on the cell first, then the paint. Paint is saved, restored and shown to other ships as before. Shrinking the ship across painted cells still asks you to clear them first.
+- **Plainer screens.** Fewer words everywhere: no emoji icons, no taglines, short dialog text, a short Controls list, and plain labels (Inventory, Dev, Unstuck, Graphics). Zone lines are short (Safe Zone. Weapons Disabled. / Weapons Enabled. / PvP Enabled.). The helm hint only shows when it helps, and the MOTD panel stays hidden until the captain writes one.
+- **Crew list moved to the top left**, so it no longer covers the zone line; on phones it sits under the Menu button.
+- Touch buttons are plain gray.
 
 ## Fixes (v76)
 - **Fixed: invisible stacks you get stuck on.** A player who joined a ship with loose cargo aboard kept a hidden, solid copy of every stack on their own page: the first snapshot lists the stacks plainly, the next ones send them by id, and the page made them again without removing the first copies. You couldn't see them, but your character walked into them and got stuck (the server then pulled you back). The page now removes the copies; zone loot had the same problem and gets the same fix.
