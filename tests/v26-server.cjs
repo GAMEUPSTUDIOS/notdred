@@ -19,7 +19,7 @@ const {createRoom}=require('../server/room.cjs'),{ZoneBus}=require('../server/zo
  assert.equal(A.run('zoneData.pits.seed'),B.run('zoneData.pits.seed'),'same mission layout');assert.equal(A.run('rocks.size'),B.run('rocks.size'));
  const t0=A.run('[...rocks.values()].filter(r=>r.kind==="treasure").length');A.game.command('A-crew',{action:'dev',op:'treasure'});step(3);
  assert.equal(B.run('[...rocks.values()].filter(r=>r.kind==="treasure").length'),t0+1,'new treasure appears for everyone');
- A.game.command('A-crew',{action:'dev',op:'endmission'});step(3);for(const r of ships)assert.equal(r.run('zone'),'freeport','ships sent home when it closes');
+ A.game.command('A-crew',{action:'dev',op:'endmission'});step(3);for(const r of ships)assert.equal(r.run('zone'),'freeport3','ships sent home to Freeport III when it closes');
  assert.equal(B.run('zonePortals("sparrow").some(q=>q.mission)'),false);
  console.log('PASS: zone bus — one mission schedule for all ships, dev spawn, shared layout and treasure, gold portals, everyone home on close.');}
 

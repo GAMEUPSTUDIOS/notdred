@@ -39,7 +39,7 @@ Freeport I ── Finch I ──┐               ┌── Finch II ── Free
 
 **Missions (ℵ33): The Pits and Canary.**
 - Every 45 minutes a mission zone opens for 15 minutes, alternating between The Pits and Canary, each time with a fresh layout.
-- While a mission runs, a gold portal opens in Sparrow I (not in the Freeports or other zones). When it closes, ships still inside are sent home to Freeport I.
+- While a mission runs, a gold portal opens in Sparrow I (not in the Freeports or other zones). When it closes, ships still inside are sent home to Freeport III. Each Freeport belongs to one zone (I ↔ Finch I, II ↔ Finch II, III ↔ Sparrow I), and mission zones sit on the Sparrow side: their exits lead to Sparrow I and Freeport III.
 - **The Pits** has full PvP, brown brick caves, red and blue bots, and 3 exits. It starts with 15 treasure blocks (ℵ25: "5-6 per pit", three pits), and another appears every 5 minutes (ℵ25). Each treasure block drops one roll of `TREASURE_LOOT`.
 - **Canary** has PvP and few bots besides its square bots. It is all about mining: its rock has rich iron seams and flux seams.
 - Dev menu (F2) → *Missions*:

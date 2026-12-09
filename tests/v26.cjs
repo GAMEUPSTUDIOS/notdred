@@ -52,7 +52,7 @@ const clear='initialize();for(const b of blocks.values())interior.destroyFixture
  run(`missionState.elapsed+=${M.treasureEverySeconds};tickMissions(1/60)`);assert.equal(treasure(),era.ZONES.pits.gen.treasure+1,'ℵ25: a new treasure block every 5 minutes');
  const score0=run('shipScore');run('const tr=[...rocks.values()].find(r=>r.kind==="treasure");mineRock(tr.id,0)');assert.ok(run('worldLoot.some(i=>i.type==="flux")'),'treasure drops loot');assert.equal(run('shipScore')-score0,era.SCORE.treasure);
  // Mission ends: ships inside go home; the schedule then opens the next zone (Canary) after the interval.
- run(`missionState.endsIn=.01;tickMissions(.02)`);assert.equal(run('zone'),'freeport','sent home when the mission closes');assert.equal(run('missionState.active'),null);
+ run(`missionState.endsIn=.01;tickMissions(.02)`);assert.equal(run('zone'),'freeport3','sent home to Freeport III (the Sparrow side) when the mission closes');assert.equal(run('missionState.active'),null);
  run(`missionState.nextIn=.01;tickMissions(.02)`);assert.equal(run('missionState.active'),'canary','rotation: The Pits then Canary');
  run('travelZone("canary","entry")');const kinds=JSON.parse(run('JSON.stringify([...new Set([...rocks.values()].map(r=>r.kind))].sort())'));assert.deepEqual(kinds,['flux','hazard','iron','ore','rock','seeker'],'Canary: iron, flux, turret ore, rock and seeker tiles in the square (hazard rim)');
  run('const fx=[...rocks.values()].find(r=>r.kind==="flux");mineRock(fx.id)');assert.ok(run('worldLoot.some(i=>i.type==="flux")'),'flux seam drops flux');

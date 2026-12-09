@@ -1,7 +1,7 @@
 'use strict';
 // Mission zones (ℵ33): every MISSIONS.intervalSeconds the next zone in MISSIONS.rotation (The Pits, Canary)
 // opens for MISSIONS.durationSeconds with a fresh layout. While it runs a gold portal to it stands in every
-// Freeport; when it closes, ships still inside are sent home to Freeport I.
+// Freeport; when it closes, ships still inside are sent home to Freeport III.
 //
 // Single player keeps the schedule in `missionState` (saved with the ship). On a server the zone bus owns one
 // schedule for everybody (authoritativeMission hook) and this file only reads it.
@@ -20,7 +20,7 @@ function startMission(id){if(!ZONES[id]?.mission)id=MISSIONS.rotation[missionSta
  toastAll('Mission started: '+zoneDef(id).name+' is open for '+Math.round(MISSIONS.durationSeconds/60)+' minutes. Take the gold portal in Sparrow I.');save(true);return true;}
 function endMission(){const id=missionState.active;if(!id)return;missionState.active=null;missionState.endsIn=0;if(zone===id)missionSendHome();else toastAll(zoneDef(id).name+' mission closed.');save(true);}
 // Called when the mission this ship is in closes (locally, or from the zone bus).
-function missionSendHome(){const was=zoneDef().name;snapshotZone();zone=START_ZONE;setupZone(true,'entry');updateShipMass();save(true);toastAll('The '+was+' mission closed. Your ship was returned to '+zoneDef().name+'.');}
+function missionSendHome(){const was=zoneDef().name;snapshotZone();zone=homeFreeport();setupZone(true,'entry');updateShipMass();save(true);toastAll('The '+was+' mission closed. Your ship was returned to '+zoneDef().name+'.');}
 // Sent home: an empty ship once its derelict timer runs out (the server calls this).
 let criticalFor=0;
 function homeFreeport(id=zone){return HOME_FREEPORT[id]||START_ZONE;}
