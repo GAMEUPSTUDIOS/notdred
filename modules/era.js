@@ -76,18 +76,19 @@ const ZONES = {
     // A pit, not caves: a hazard-walled hall over three boulder-choked holes that fan out from the buried treasure.
     // Yank ammo pulls boulders out of the holes; punch shoves them away so you can shoot your way back up.
     gen: {layout: 'pit', width: 61, height: 75, salt: 271828, oreChance: 0, treasure: 15, boulderRadius: [7, 19], scale: ZONE_SCALE, clear: SHIP_CLEARANCE},
-    bots: {red: 12, blue: 12}, portalsTo: ['freeport', 'freeport2', 'freeport3']},
+    bots: {red: 12, blue: 12}, portalsTo: ['sparrow', 'freeport3', 'sparrow']},   // three exits (ℵ32), all on the Sparrow side
   // Canary: a tunneling mission. One giant square of rock (iron, turret ore, flux) with open space around it; flux
   // is rare at the edges and densest in the middle. Full of square bots ("dangerous, especially at close range", ℵ33)
   // that wake when shot ("activate after taking any amount of damage", ℵ33++). Like every mission it lasts 15 minutes.
   canary: {id: 'canary', name: 'Canary', kind: 'combat', mission: true, pvp: {},
     blurb: 'Mission. PvP Enabled.', bg: '#3d5560', shotGravity: 10, tiles: 'canary',
     gen: {layout: 'block', width: 117, height: 117, ring: 24, clear: SHIP_CLEARANCE, salt: 314159, oreChance: 0, iron: .16, turretOre: .025, fluxEdge: .015, fluxCore: .6, coreRadius: .5, seekerChance: .03},
-    bots: {red: 8}, portalsTo: ['freeport', 'freeport2', 'freeport3']}
+    bots: {red: 8}, portalsTo: ['sparrow', 'freeport3']}
 };
-// Where a ship goes when it is sent home: the Freeport tied to the zone it was in (Finch I → Freeport I,
-// Finch II → Freeport II, Sparrow I → Freeport III; missions → Freeport I). Freeports map to themselves.
-const HOME_FREEPORT = {freeport: 'freeport', freeport2: 'freeport2', freeport3: 'freeport3', finch: 'freeport', finch2: 'freeport2', sparrow: 'freeport3', pits: 'freeport', canary: 'freeport'};
+// Each Freeport belongs to one zone: Freeport I ↔ Finch I, Freeport II ↔ Finch II, Freeport III ↔ Sparrow I. Mission
+// zones open off Sparrow I (their gold portal is there), so their exits and their home are on the Sparrow side:
+// Sparrow I and Freeport III. Where a ship goes when it is sent home: the Freeport tied to its zone.
+const HOME_FREEPORT = {freeport: 'freeport', freeport2: 'freeport2', freeport3: 'freeport3', finch: 'freeport', finch2: 'freeport2', sparrow: 'freeport3', pits: 'freeport3', canary: 'freeport3'};
 // Derelict timer (ℵ16): an empty ship (nobody aboard) "now runs for 30 seconds in safe zones and 5 minutes in all
 // other zones"; then it is saved and leaves the world (click it in the ship list to load it again). RETURN_SECONDS is
 // the longer of the two. Critical ships have no timer (ℵ26).
@@ -98,7 +99,7 @@ function derelictSeconds(id) { return ZONES[id]?.kind === 'safe' ? DERELICT_SECO
 // damaged by bots", and despawn after 10 minutes — "1 HP damage inflicted every 2 seconds".
 const LOOT_BOX = {hp: 300, damageDelay: 5, decayPerSecond: .5};
 // Mission schedule. Every intervalSeconds the next zone in `rotation` opens for durationSeconds, with a fresh
-// seed. Ships still inside when it closes are sent home to Freeport I. ℵ33: "starts a new mission zone every 45
+// seed. Ships still inside when it closes are sent home to Freeport III (the Sparrow side). ℵ33: "starts a new mission zone every 45
 // minutes. Missions last for 15 minutes."
 const MISSIONS = {intervalSeconds: 45 * 60, durationSeconds: 15 * 60, rotation: ['pits', 'canary'], treasureEverySeconds: 300};
 // Treasure blocks (The Pits): one roll from this table per block, plus extra score.
