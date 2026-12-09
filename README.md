@@ -232,6 +232,11 @@ Neither is ever switched on by itself; the page only offers them.
   - **Manage ship (v57):** the right-hand *Manage ship* box shows the ship name (captains rename it), who can join (public / private) with the invite links for classic and the full game, everyone who's been aboard with their rank (captains set ranks, kick, ban/unban; crew vote-kick guests), and the ship log.
   - **notdred.exe** includes classic mode and listens on your home network too: its window prints `http://<this PC's address>:8080/classic` for old computers in the house (Windows may ask to allow it through the firewall the first time — allow it on private networks).
 
+## Bigger mission zones; mission zones on the Sparrow side (v79)
+- **Each Freeport belongs to one zone:** Freeport I ↔ Finch I, Freeport II ↔ Finch II, Freeport III ↔ Sparrow I. The Pits and Canary open off Sparrow I, so their exits lead to Sparrow I and Freeport III, and ships still inside when a mission closes go to Freeport III (they used to go to Freeport I).
+- **Mission zones are built twice as big again (`MISSION_SCALE` = 6)** so several 80×80 ships fit at once. The Pits: a 1460 × 336 m hall over three holes 144–240 m wide (bigger boulders to match). Canary: a 400 m square of rock inside a 256 m open ring, three of the biggest ships side by side. Bot counts doubled for the space (The Pits 24 red + 24 blue, Canary 16 red); Canary's square bots grow with the rock.
+- The Pits no longer keep hundreds of metres of solid wall above the hall (`hallTop`), and boulders are placed only inside the holes, so loading The Pits takes about half a second (about as long as Finch I).
+
 ## Matched to the changelog (v78)
 Every rule below now follows drednot.io's changelog as it stood at ℵ30 (5 September 2019). Where the changelog gives no number, the value stays marked PLACEHOLDER in `era.js`. Features added after ℵ30 follow the entry that added them. This replaces several rules from earlier versions of this clone.
 - **Zones:** PvP in both Finch zones (ℵ28), with the combat-rating fire-rate penalty in Finch (ℵ27++/ℵ30). No silver bots; red bots take their places. New ships start in Finch I or II (ℵ17). No timed zone reset; regeneration at 90% destroyed or +5% open tiles (ℵ25/ℵ25+). Missions last 15 minutes (ℵ33); Canary no longer runs 3 hours or ends early.

@@ -54,4 +54,9 @@ assert.deepEqual(era.DERELICT_SECONDS,{safe:30,other:300});assert.equal(era.MISS
 assert.equal(era.TURRET_CONTROLLER.turrets,2);for(const t of Object.values(era.TURRETS))assert.equal(t.capacity,16);
 // ℵ17: new ships spawn in Finch I or II.
 assert.deepEqual(era.SPAWN_ZONES,['finch','finch2']);
-r.dispose();console.log('PASS: v78 — build/dismantle times (ℵ29+), 32 signs (ℵ30), panel colours by R or copy (ℵ31), 4×4 minimum (ℵ16), critical rules (ℵ26/ℵ28), drop boxes (ℵ25), rare drops (ℵ19/ℵ28), combat rating penalty (ℵ27++/ℵ30), derelict timer, missions, recycler, turret controllers, spawn zones.');process.exit(0);
+// Mission zones fit several of the biggest (80×80) ships at once.
+{const G=require('../dist/zone-generator.js'),ship=2*era.SHIP_CLEARANCE[0]+1;/* cells a max-size ship needs */
+ const p=G.generate(3,era.ZONES.pits.gen),H=p.pit.hall;assert.ok(H.y1-H.y0+1>=3*ship&&H.x1-H.x0+1>=10*ship,'The Pits\' hall fits many max-size ships');
+ for(let y=p.pit.holes.top;y<=p.pit.holes.bottom;y++){let c=0;for(let x=0;x<p.width;x++)c+=p.centers[y*p.width+x];assert.ok(c>=3,'a max-size ship fits down every hole, row '+y);}
+ const c=G.generate(3,era.ZONES.canary.gen);assert.ok(era.ZONES.canary.gen.ring>=3*ship,'Canary\'s ring is three max-size ships wide');assert.ok(c.width%2===1,'odd size, so the grid stays centred');}
+r.dispose();console.log('PASS: v78 — build/dismantle times (ℵ29+), 32 signs (ℵ30), panel colours by R or copy (ℵ31), 4×4 minimum (ℵ16), critical rules (ℵ26/ℵ28), drop boxes (ℵ25), rare drops (ℵ19/ℵ28), combat rating penalty (ℵ27++/ℵ30), derelict timer, missions, recycler, turret controllers, spawn zones; mission zones fit several max-size ships.');process.exit(0);
