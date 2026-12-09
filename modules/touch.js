@@ -44,14 +44,14 @@
  const btn=(label,cls,title)=>{const b=$('button','tbtn '+(cls||''),label);b.type='button';if(title)b.title=title;pad.appendChild(b);return b;};
  const jump=btn('Jump','tbig','Space: jump · brake at the helm');
  const drop=btn('Drop','','Q: drop the selected stack · use a portal at the helm');
- const rotate=btn('⟳','','R: rotate');
+ const rotate=btn('Rotate','','R: rotate');
  const bag=btn('Bag','','B: inventory');
  const shift=btn('Shift','ttoggle','Shift: split stacks, eject ammo, queue 8…');
  const leave=btn('Leave','tleave','Esc: leave the helm or turret');
  const chat=btn('Chat','','Enter: chat');
  const board=btn('War','','Hold: war scoreboard (Tab)');
- const menu=$('button','tmenu','☰');menu.type='button';menu.title='Menu';
- const turn=$('div','tturn','Turn your phone sideways for a wider view. <button type="button">OK</button>');
+ const menu=$('button','tmenu','Menu');menu.type='button';menu.title='Menu';
+ const turn=$('div','tturn','Turn your phone sideways. <button type="button">OK</button>');
  ui.append(stick,pad,menu,turn);document.body.appendChild(ui);
 
  // Buttons act on touch (no 300 ms click delay, no focus stealing the keyboard focus).
@@ -114,11 +114,8 @@
   b.addEventListener('contextmenu',e=>e.preventDefault());});
 
  // ---- how-to, in the Controls page ----
- const guide=el('guide');if(guide){const box=$('div','touchhelp','<h3>Touch controls</h3><dl>'+[
-   ['Left stick','Walk; up/down climbs ladders; thrust at the helm'],['Jump','Jump (hold for height); brake at the helm'],
-   ['Tap','Use, build or pick up what you tap — slide your finger first to line up the preview'],['Hold','Dismantle (wrench), hatch filters, recycle'],
-   ['Two fingers','Pinch to zoom'],['At the helm','Tap outside the ship to aim and fire; Drop uses a portal'],['Hold a slot','…then tap another slot to move the stack (Shift: half)'],
-   ['Shift','Stays on until tapped again'],['☰','Menu: ship list, move helm, save, full screen…']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')+'</dl>');
+ const guide=el('guide');if(guide){const box=$('div','touchhelp','<h3>Touch</h3><dl>'+[
+   ['Stick','Walk, climb, fly'],['Tap','Use, build, pick up'],['Hold','Dismantle'],['Two fingers','Zoom'],['Hold a slot','Move a stack']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')+'</dl>');
   guide.insertBefore(box,guide.querySelector('dl'));}
 
  // ---- the minimap moves to the top-right corner (the buttons have the bottom), smaller on a phone ----
