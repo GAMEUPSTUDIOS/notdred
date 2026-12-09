@@ -62,9 +62,10 @@ function shotImpulse(s,body,mass,scale){const def=AMMO[s.type];if(!def?.impulse|
 function tickShots(dt){const add=[];for(const s of shots){s.v.y+=zoneDef().shotGravity*dt;const def=AMMO[s.type]||AMMO.ammo;
   // Flak: one shell that bursts into fragments part-way through its flight.
   if(def.burst&&s.damage==null&&s.maxLife-s.life>=def.burst.after){const b=def.burst,base=Math.atan2(s.v.y,s.v.x);for(let k=0;k<b.count;k++){const a=base+(k/(b.count-1)-.5)*b.spread;add.push({type:s.type,p:s.p.clone(),v:V(Math.cos(a)*b.speed,Math.sin(a)*b.speed),life:b.life,maxLife:b.life,damage:b.damage,frag:true,bounces:0,owner:s.owner,selfArmed:s.selfArmed});}s.life=0;continue;}
-  if(typeof onShotStart==='function')onShotStart(s);/* a round can hit its own ship once it has cleared the hull (a sniper ricochet, a slug the ship runs into) */if(s.owner!=null&&!s.selfArmed&&typeof shotLeftOwner==='function'&&shotLeftOwner(s))s.selfArmed=true;const next=V(s.p.x+s.v.x*dt,s.p.y+s.v.y*dt);/* inside a critical ship (shared zone): it flies on through, striking the first tile in its way */if(s.inside!=null&&typeof shotInside==='function'){const r=shotInside(s,next,s.pierceDamage);if(r==='hit'){s.life=0;continue;}if(r!=='exit'){s.p=next;s.life-=dt;continue;}}let hit=null,closest=1,at=null,normal=null;world.rayCast(s.p,next,(f,p,n,fraction)=>{const data=f.getBody().getUserData();if(s.owner!=null&&data?.ghost===s.owner&&!s.selfArmed)return -1;if(s.passed!=null&&data?.ghost===s.passed)return -1;if(data?.boulder&&fraction<closest){closest=fraction;hit='boulder:'+data.boulder;at=p.clone();normal=n.clone();return 1;}const id=(data?.rockChunk!=null?rockAtHit(p,V(next.x-s.p.x,next.y-s.p.y).mul(1/Math.max(1e-6,P.Vec2.distance(s.p,next)))):null)||(data?.bot?'bot:'+data.species+':'+data.botIndex:data?.ghost?'ghost:'+data.ghost:null);if(id&&fraction<closest){closest=fraction;hit=id;at=p.clone();normal=n.clone();}return 1;});
+  if(typeof onShotStart==='function')onShotStart(s);/* a round can hit its own ship once it has cleared the hull (a sniper ricochet, a slug the ship runs into) */if(s.owner!=null&&!s.selfArmed&&typeof shotLeftOwner==='function'&&shotLeftOwner(s))s.selfArmed=true;const next=V(s.p.x+s.v.x*dt,s.p.y+s.v.y*dt);/* inside a critical ship (shared zone): it flies on through, striking the first tile in its way */if(s.inside!=null&&typeof shotInside==='function'){const r=shotInside(s,next,s.pierceDamage);if(r==='hit'){s.life=0;continue;}if(r!=='exit'){s.p=next;s.life-=dt;continue;}}let hit=null,closest=1,at=null,normal=null,lootBody=null;world.rayCast(s.p,next,(f,p,n,fraction)=>{const data=f.getBody().getUserData();if(data?.lootBox){if(fraction<closest){closest=fraction;hit='loot';lootBody=f.getBody();at=p.clone();normal=n.clone();}return 1;}if(s.owner!=null&&data?.ghost===s.owner&&!s.selfArmed)return -1;if(s.passed!=null&&data?.ghost===s.passed)return -1;if(data?.boulder&&fraction<closest){closest=fraction;hit='boulder:'+data.boulder;at=p.clone();normal=n.clone();return 1;}const id=(data?.rockChunk!=null?rockAtHit(p,V(next.x-s.p.x,next.y-s.p.y).mul(1/Math.max(1e-6,P.Vec2.distance(s.p,next)))):null)||(data?.bot?'bot:'+data.species+':'+data.botIndex:data?.ghost?'ghost:'+data.ghost:null);if(id&&fraction<closest){closest=fraction;hit=id;at=p.clone();normal=n.clone();}return 1;});
   if(hit){const dmg=shotDamage(s);
-   if(hit.startsWith('boulder:')){const b=boulders.find(x=>'boulder:'+x.id===hit),d=s.v.clone();d.normalize();
+   if(hit==='loot'){damageLootBox(worldLoot.find(i=>i.body===lootBody),dmg);s.life=0;}
+   else if(hit.startsWith('boulder:')){const b=boulders.find(x=>'boulder:'+x.id===hit),d=s.v.clone();d.normalize();
     // Boulders barely notice ordinary rounds; punch shoves them hard and yank drags them back toward the shooter.
     if(b){const imp=AMMO[s.type]?.impulse||0,k=b.body.getMass()*(imp?imp*BOULDER_KICK:.25);b.body.applyLinearImpulse(V(d.x*k,d.y*k),at,true);b.body.setAwake(true);}s.life=0;}
    else if(hit.startsWith('ghost:')){const self=s.owner!=null&&hit.slice(6)===String(s.owner),amount=dmg*(self?1:typeof shotPvp==='function'?shotPvp(s):pvpMultiplier());const d=s.v.clone();d.normalize();const res=typeof zoneEvent==='function'?zoneEvent({type:'hit',target:hit.slice(6),zone,amount,ammo:s.frag?'flak':s.type||'ammo',point:{x:at.x,y:at.y},dir:{x:d.x,y:d.y}}):null;if(amount>0&&!self)addScore(amount/100*SCORE.pvpPer100);/* a critical hull lets it in */if(res?.pierce){s.inside=s.passed=hit.slice(6);s.pierceDamage=amount;s.p=at;s.life-=dt;continue;}s.life=0;}
@@ -105,7 +106,7 @@ function setupDungeonActors(){bots=[];enemyShots=[];zoneInitialCount=rocks.size+
 function damageBot(amount,species='green',index=0){const bot=findBot(species,index);if(!bot)return;bot.hp-=Math.max(0,amount);if(bot.hp>0)return;
  const p=bot.body.getPosition().clone();world.destroyBody(bot.body);bots.splice(bots.indexOf(bot),1);const st=zoneData[zone];
  if(!BOT_TYPES[species].dormant)((st.bots??={})[species]??=[])[index]={dead:true,respawn:BOT_RESPAWN_SECONDS};
- const drops=species==='green'&&Math.random()<GOLDEN_SHREDDER_CHANCE?[['shredder_gold',1]]:BOT_DROPS[species]||[];/* now and then a green bot drops just a golden shredder */drops.forEach(([type,count],k)=>addWorldLoot(type,V(p.x+(k-(drops.length-1)/2)*4.2,p.y),count));
+ const drops=[...(BOT_DROPS[species]||[])];/* ℵ19/ℵ28: blue bots (and, a third as often, red bots) may also drop one rare item */if(Math.random()<(BOT_RARE[species]||0))drops.push([TURRET_ORE_DROPS[Math.floor(Math.random()*TURRET_ORE_DROPS.length)],1]);drops.forEach(([type,count],k)=>addWorldLoot(type,V(p.x+(k-(drops.length-1)/2)*4.2,p.y),count));
  addScore(SCORE.bot[species]||0);toastAll(BOT_TYPES[species].label+' destroyed. Respawns in '+BOT_RESPAWN_SECONDS+'s.');save(true);
 }
 // Canary seeker tiles: a shot turns the tile into a live seeker bot at that spot (the tile counts as mined).
@@ -123,9 +124,10 @@ function botPath(from,to){
  }
  const path=[];for(let i=nearest;i!==start&&i>=0;i=parents[i])path.push(V(g.minX+i%g.width*4,g.minY+Math.floor(i/g.width)*4));return path.reverse();
 }
-function tickDungeon(dt){tickBotRespawn(dt);portalCooldown=Math.max(0,portalCooldown-dt);for(const i of worldLoot)i.grace=Math.max(0,(i.grace||0)-dt);mergeTouchingCargo(worldLoot,world);if(!isCombatZone())return;const st=zoneData[zone];
- // ℵ25/ℵ25+: once 80% of the rock is gone, a visible 10-minute countdown starts; then a new seed is rolled.
- if(typeof authoritativeZone!=='function'&&!zoneDef().mission){if(zoneInitialCount>0&&rocks.size<=zoneInitialCount*(1-REGEN.clearFraction))st.regenIn??=REGEN.delaySeconds;if(st.regenIn!=null){st.regenIn-=dt;if(st.regenIn<=0){regenerateZone();return;}}if(ZONE_RESET_SECONDS>0){st.resetIn??=ZONE_RESET_SECONDS;st.resetIn-=dt;if(st.resetIn<=0){regenerateZone();return;}}}if(botsPaused)return;
+function tickDungeon(dt){tickBotRespawn(dt);portalCooldown=Math.max(0,portalCooldown-dt);for(const i of worldLoot)i.grace=Math.max(0,(i.grace||0)-dt);tickLootBoxes(dt);mergeTouchingCargo(worldLoot,world);if(!isCombatZone())return;const st=zoneData[zone];
+ // ℵ25/ℵ25+: once 90% of the rock is gone, or the open tiles have grown by 5% of the whole map, a visible 10-minute
+ // countdown starts; then a new seed is rolled.
+ if(typeof authoritativeZone!=='function'&&!zoneDef().mission){if(regenDue(zoneInitialCount-rocks.size,zoneInitialCount,zoneGrid()?.solid?.length||0))st.regenIn??=REGEN.delaySeconds;if(st.regenIn!=null){st.regenIn-=dt;if(st.regenIn<=0){regenerateZone();return;}}if(ZONE_RESET_SECONDS>0){st.resetIn??=ZONE_RESET_SECONDS;st.resetIn-=dt;if(st.resetIn<=0){regenerateZone();return;}}}if(botsPaused)return;
  const shipSafe=nearPortal(ship.getPosition(),BOT_RULES.portalKeepout);
  for(const bot of allBots())botThink(bot,dt,shipSafe);
 }
@@ -183,9 +185,10 @@ function breakShipTile(tile,kind){
  // Spawn beyond the shell so loot never starts embedded in the ship.
  const distance=Math.max(Math.abs(bounds.l),Math.abs(bounds.r),Math.abs(bounds.t),Math.abs(bounds.b))+3;const drop=ship.getWorldPoint(V(out.x*distance,out.y*distance));
  const emit=(type,count)=>{if(count>0){const item=addWorldLoot(type,drop,count,V(v.x+out.x*3,v.y+out.y*3));item.grace=2;}};
+ /* ℵ26: "Objects destroyed by bullets have a 10% chance of being deleted" (what they held still falls out) */const lost=kind!=='hull'&&Math.random()<CRITICAL.deleteChance,emitPiece=(type,count)=>{if(!lost)emit(type,count);};
  if(kind==='hull'){brokenHull.add(key(tile.x,tile.y));delete hullHP[key(tile.x,tile.y)];emit('block',1);rebuildShell();}
- else if(kind==='mount'){emit(mountItem(tile),1);emit(tile.ammoType||'ammo',tile.ammo||0);emit('fuel',tile.fuelItems||0);emit('explosives',tile.explosiveItems||0);ship.destroyFixture(tile.f);mounts.splice(mounts.indexOf(tile),1);}
- else {if(!tile.body&&typeof machineOnTop==='function'){let top;for(let k=0;k<8&&(top=machineOnTop({x:tile.x,y:tile.y}))&&top!==tile;k++)dropMachine(top);}if(tile.f)interior.destroyFixture(tile.f);if(tile.body)inside.destroyBody(tile.body);blocks.delete(key(tile.x,tile.y));terrain.delete(tile.key||key(tile.x,tile.y));emit(tile.type==='fabricator'?FABRICATORS[fabKind(tile)].item:tile.type||'block',1);for(const [type,count]of Object.entries(tile.materials||{}))emit(type,count);for(const item of tile.cargo||[])emit(item.type,item.count);if(tile.job)for(const [type,count] of Object.entries(recipeNeeds(tile.job.type)||{}))emit(type,count);}
+ else if(kind==='mount'){emitPiece(mountItem(tile),1);emit(tile.ammoType||'ammo',tile.ammo||0);emit('fuel',tile.fuelItems||0);emit('explosives',tile.explosiveItems||0);ship.destroyFixture(tile.f);mounts.splice(mounts.indexOf(tile),1);}
+ else {if(!tile.body&&typeof machineOnTop==='function'){let top;for(let k=0;k<8&&(top=machineOnTop({x:tile.x,y:tile.y}))&&top!==tile;k++)dropMachine(top);}if(tile.f)interior.destroyFixture(tile.f);if(tile.body)inside.destroyBody(tile.body);blocks.delete(key(tile.x,tile.y));terrain.delete(tile.key||key(tile.x,tile.y));emitPiece(tile.type==='fabricator'?FABRICATORS[fabKind(tile)].item:tile.type||'block',1);for(const [type,count]of Object.entries(tile.materials||{}))emit(type,count);for(const item of tile.cargo||[])emit(item.type,item.count);if(tile.job)for(const [type,count] of Object.entries(recipeNeeds(tile.job.type)||{}))emit(type,count);}
  wakeCargoNear(local,4);actionEffect(local.x,local.y,'red','Broken');
 }
 // A round flying through a critical ship (in the shared zone each round is moved step by step): this step's path,
@@ -202,7 +205,7 @@ function pierceShip(amount,a,b){if(!Number.isFinite(amount)||amount<=0||!a||!b)r
  for(let i=0;i<=n;i++){const p={x:a.x+dx*i/n,y:a.y+dy*i/n};if(p.x<e.l-.6||p.x>e.r+.6||p.y<e.t-.6||p.y>e.b+.6){critCargoHit(V((a.x+p.x)/2,(a.y+p.y)/2));return {exit:true};}
   const m=outsideHull(p)&&mountHit(p);if(m){hitShipTile(m,'mount',amount);return {hit:p};}
   if(p.x<bounds.l-.6||p.x>bounds.r+.6||p.y<bounds.t-.6||p.y>bounds.b+.6)continue;
-  const c={x:Math.round(p.x),y:Math.round(p.y)},k=key(c.x,c.y);if(k===last||onHull(c))continue;last=k;const target=blocks.get(k)||terrainAt(c);if(!target)continue;
+  const c={x:Math.round(p.x),y:Math.round(p.y)},k=key(c.x,c.y);if(k===last||onHull(c))continue;last=k;const target=blocks.get(k)||terrainAt(c);if(!target||!critStrikes(target))continue;
   critCargoHit(V(p.x,p.y));hitShipTile(target,'tile',amount);return {hit:p};}
  return null;}
 // Where a round enters a critical hull: the hull may lose that side's outer row (ℵ28), never below 8×8 (ℵ32).
@@ -232,7 +235,7 @@ function damageShip(amount,point=V(0,0),dir=null){
    const m=outsideHull(p)&&mountHit(p);if(m){target=m;kind='mount';break;}
    if(p.x<bounds.l-.6||p.x>bounds.r+.6||p.y<bounds.t-.6||p.y>bounds.b+.6)continue;
    const k=key(c.x,c.y);if(k===last)continue;last=k;if(onHull(c))continue;
-   target=blocks.get(k)||terrainAt(c)||null;}
+   {const t=blocks.get(k)||terrainAt(c);if(t&&critStrikes(t))target=t;}}
  }else{
   const candidates=[...blocks.values()].map(t=>({t,kind:'tile',p:V(t.x,t.y)}));for(const t of terrain.values())candidates.push({t,kind:'tile',p:V(t.x,t.y)});for(const t of mounts)candidates.push({t,kind:'mount',p:mountPoint(t)});
   candidates.sort((a,b)=>P.Vec2.distance(a.p,point)-P.Vec2.distance(b.p,point));if(candidates[0]){target=candidates[0].t;kind=candidates[0].kind;}}
@@ -244,8 +247,12 @@ function damageShip(amount,point=V(0,0),dir=null){
 // What a placed piece is, for its health (era.js ITEM_HP): mounts by their item, fabricators by their kind.
 function tileItemType(t,kind){return kind==='mount'?mountItem(t):t.type==='fabricator'?FABRICATORS[fabKind(t)]?.item||'fab_starter':t.type||'block';}
 // A hit on one block, machine or mount: its health (kept as a percentage of its own maximum) drops by the round's tile
-// damage over that maximum; at 0 it breaks off and drops as loot with whatever it held. Starter items too.
-function hitShipTile(target,kind,amount){if(!target||!(amount>0))return;const max=itemMaxHp(tileItemType(target,kind));target.hp=Math.max(0,(target.hp??100)-amount*TILE_DAMAGE_FACTOR/max*100);target.hitAt=clock;if(target.hp<=0)breakShipTile(target,kind);}
+// damage over that maximum; at 0 it breaks off and is ejected as loot with whatever it held (10% of the time the piece
+// itself is lost, ℵ26). Starter items never break.
+// ℵ26: wall blocks and doors always stop a round and take the hit; anything else is hit 33% of the time (the round
+// flies on past it otherwise).
+function critStrikes(t){return blocks.has(key(t.x,t.y))&&blocks.get(key(t.x,t.y))===t||t.type==='door'||Math.random()<CRITICAL.objectHitChance;}
+function hitShipTile(target,kind,amount){if(!target||!(amount>0))return;/* ℵ26: starter items are never destroyed by bullets */if(kind==='mount'?isStarterTile(target)||target.type==='starter':isStarterTile(target))return;const max=itemMaxHp(tileItemType(target,kind));target.hp=Math.max(0,(target.hp??100)-amount*TILE_DAMAGE_FACTOR/max*100);target.hitAt=clock;if(target.hp<=0)breakShipTile(target,kind);}
 // Remove one row/column from `side`. Tiles in the strip are broken off (ejected as loot), loose cargo and crew
 // are moved inward. Refused (no shrink) at the 8×8 minimum or when the strip holds the helm or a starter item.
 function shrinkFromDamage(side){const nb={...bounds},prop={left:'l',right:'r',top:'t',bottom:'b'}[side],dir=['left','top'].includes(side)?1:-1;nb[prop]+=dir;

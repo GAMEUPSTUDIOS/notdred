@@ -179,7 +179,7 @@ function tickLoadersNow(dt){const half=LOADER_CYCLE/2;for(const t of terrainOfTy
 
 // ---- Recyclers -------------------------------------------------------------------------------------------------------
 // Loaded by clicking it with a stack in hand or by a loader facing into it (never by throwing things in). It works on
-// one stack for RECYCLE_SECONDS, then drops half of what that stack cost (RECYCLE_RETURN) from its bottom-right
+// one stack for RECYCLE_SECONDS, then drops 80% of what that stack cost (RECYCLE_RETURN, ℵ25) from its bottom-right
 // corner, where a loader or pusher can take it away. Fractions carry over, so small stacks of ammo still add up.
 // Starter items, raw resources and anything without a recipe are refused; trash ammo is simply eaten.
 function recycleYield(type,count){if(RECYCLE_SWAP[type])return {[RECYCLE_SWAP[type]]:count};if(STARTER_ITEMS.includes(type)||type==='fab_starter')return null;if(FREE_RECIPES.includes(type))return {};const need=recipeNeeds(type);if(!need)return null;const per=RECIPE_YIELD[type]||1,out={};for(const [m,n] of Object.entries(need))out[m]=n*count/per*RECYCLE_RETURN;return out;}
