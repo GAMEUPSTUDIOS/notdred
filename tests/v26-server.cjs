@@ -25,7 +25,7 @@ const {createRoom}=require('../server/room.cjs'),{ZoneBus}=require('../server/zo
 
 // ---- Real server ------------------------------------------------------------------------------------------
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),PORT=21000+Math.floor(Math.random()*900),DEV='v26-dev',dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-v26-'));
-const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,DATA_DIR:dataDir,DEV_TOKEN:DEV,SAVE_INTERVAL_MS:'500'}});const log=[];srv.stderr.on('data',d=>log.push(String(d)));
+const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,NEW_SHIP_ZONE:'freeport',DATA_DIR:dataDir,DEV_TOKEN:DEV,SAVE_INTERVAL_MS:'500'}});const log=[];srv.stderr.on('data',d=>log.push(String(d)));
 function client(name,admin){return new Promise(res=>{const ws=new WebSocket(`ws://127.0.0.1:${PORT}/play`,{headers:{origin:`http://127.0.0.1:${PORT}`}});const c={ws,seq:0,msgs:[],snaps:[],errors:[],notices:[]};
  ws.on('message',raw=>{const m=JSON.parse(raw);c.msgs.push(m);if(m.type==='hello')ws.send(JSON.stringify({type:'hello',protocol:1,name,devToken:admin?DEV:undefined}));if(m.type==='welcome')res(c);if(m.type==='joined'){c.room=m.room;c.joinedName=m.name;}if(m.type==='rooms')c.rooms=m.rooms;if(m.type==='leaderboard')c.board=m;if(m.type==='error')c.errors.push(m.message);if(m.type==='snapshot'){c.snaps.push(m.state);c.notices.push(...(m.state.notices||[]));}});
  c.send=o=>ws.send(JSON.stringify(o));c.act=(action,x={})=>c.send({type:'action',action,seq:++c.seq,aim:{x:0,y:0},...x});});}

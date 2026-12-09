@@ -4,7 +4,7 @@
 const assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{WebSocket}=require('ws');
 const root=path.resolve(__dirname,'..');process.chdir(root);
 const PORT=33000+Math.floor(Math.random()*900),dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-v64-'));
-const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,DATA_DIR:dataDir,DEV_TOKEN:'v64-secret-token-abc'}});let log='';srv.stdout.on('data',d=>log+=d);srv.stderr.on('data',d=>log+=d);
+const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,NEW_SHIP_ZONE:'freeport',DATA_DIR:dataDir,DEV_TOKEN:'v64-secret-token-abc'}});let log='';srv.stdout.on('data',d=>log+=d);srv.stderr.on('data',d=>log+=d);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function client(ip,token){return new Promise((res,rej)=>{const ws=new WebSocket(`ws://127.0.0.1:${PORT}/play`,{headers:{origin:`http://127.0.0.1:${PORT}`,...(ip?{'cf-connecting-ip':ip}:{})}});const msgs=[];ws.msgs=msgs;
  ws.on('message',raw=>{const m=JSON.parse(raw);msgs.push(m);if(m.type==='hello')ws.send(JSON.stringify({type:'hello',protocol:1,name:'T',...(token?{devToken:token}:{})}));if(m.type==='welcome'){ws.welcome=m;res(ws);}});ws.on('error',rej);setTimeout(()=>rej(Error('no welcome')),8000);});}

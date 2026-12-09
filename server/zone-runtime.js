@@ -53,7 +53,7 @@ function zsNearest(p,maxDist=Infinity){let best=null,bd=maxDist;for(const f of f
 
 function zsStep(dt){clock+=dt;
  for(const f of fleet.values()){if(f.docked){f.forces=[];f.impulses=[];continue;}for(const a of f.forces)f.body.applyForce(V(a.fx,a.fy),f.body.getWorldPoint(V(a.px,a.py)),true);for(const a of f.impulses)f.body.applyLinearImpulse(V(a.fx,a.fy),f.body.getWorldPoint(V(a.px,a.py)),true);f.forces=[];f.impulses=[];}
- for(const i of worldLoot)i.grace=Math.max(0,(i.grace||0)-dt);mergeTouchingCargo(worldLoot,world);
+ for(const i of worldLoot)i.grace=Math.max(0,(i.grace||0)-dt);tickLootBoxes(dt);mergeTouchingCargo(worldLoot,world);
  if(isCombatZone()){bindTarget(null);tickBotRespawn(dt);}
 
  // The shared world (hulls, rock, bots, boulders, loot) is solved by native Box2D (C++), like ship interiors; Planck

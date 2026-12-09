@@ -6,7 +6,7 @@
 const assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),zlib=require('node:zlib');
 let chromium;try{({chromium}=require('playwright'));}catch{console.log('SKIP: WebGL renderer test (Playwright is not installed here).');process.exit(0);}
 const root=path.resolve(__dirname,'..'),PORT=35000+Math.floor(Math.random()*900),dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-gl-'));
-const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,SHIP_RETURN_MS:'1',DATA_DIR:dataDir,DEV_TOKEN:'gl-token-123456'}});let log='';srv.stdout.on('data',d=>log+=d);srv.stderr.on('data',d=>log+=d);
+const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,NEW_SHIP_ZONE:'freeport',SHIP_RETURN_MS:'1',DATA_DIR:dataDir,DEV_TOKEN:'gl-token-123456'}});let log='';srv.stdout.on('data',d=>log+=d);srv.stderr.on('data',d=>log+=d);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // Minimal PNG decoder (8-bit RGB/RGBA, non-interlaced: what Chromium screenshots are).
 function png(buf){let o=8,w,h,ct,idat=[];while(o<buf.length){const len=buf.readUInt32BE(o),type=buf.toString('ascii',o+4,o+8),d=buf.subarray(o+8,o+8+len);if(type==='IHDR'){w=d.readUInt32BE(0);h=d.readUInt32BE(4);ct=d[9];}else if(type==='IDAT')idat.push(d);o+=12+len;}

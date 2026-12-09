@@ -10,8 +10,8 @@ const WAR_CREDIT_SECONDS=Number(require('../dist/modules/era.js').RETURN_SECONDS
 // and the hull of every ship in it. Each ship's room keeps its interior and crew, sends thrust and shots to its zone,
 // and takes back its position, damage and loot. The bus also keeps, per combat zone:
 //   * one seed + one mined-rock set per combat zone, so every ship sees the same caves and loses the same rock;
-//   * zone regeneration decided once for everyone: every ZONE_RESET_SECONDS (3 h), or early once 80% is
-//     cleared (ℵ25: visible 10-minute countdown) — always with a new seed;
+//   * zone regeneration decided once for everyone: once 90% of the rock is mined or the open tiles grow by 5% of the map (ℵ25/ℵ25+),
+//     after a visible 10-minute countdown — always with a new seed;
 //   * other ships appear in each room as kinematic "ghost" hulls (collisions, and RC shots stop on them);
 //   * RC hits on a ghost are delivered to the real ship, scaled by the zone's PvP rule (era.js).
 // Events raised during a room's tick are queued and applied after all rooms have ticked.
@@ -25,7 +25,7 @@ class ZoneBus{
  constructor({dataDir=null,random=Math.random,saved=null,owns=null,authority=true,onBroadcast=null,onMissionEvent=null}={}){
   this.authority=authority;this.owns=owns;this.onBroadcast=onBroadcast;this.onMissionEvent=onMissionEvent;
   this.file=dataDir?path.join(dataDir,'zones.json'):null;this.random=random;this.zones=new Map();this.sims=new Map();this.queue=[];this.lastExteriors=new Map();this.wars=new Map();this.roomZones=new Map();this.clock=0;this.tickNo=0;this.SIM_IDLE_MS=Number(process.env.ZONE_IDLE_MS||120000);this.mission={active:null,endsIn:0,nextIn:era.MISSIONS.intervalSeconds,elapsed:0,index:0};
-  if(saved||this.file&&fs.existsSync(this.file)){try{saved??=JSON.parse(fs.readFileSync(this.file,'utf8'));if(saved._mission&&typeof saved._mission==='object'){const m=saved._mission;this.mission={...this.mission,...m,active:era.ZONES[m.active]?.mission?m.active:null};}/* a zone saved from an older map generator (smaller 2019-size caves) starts over: its mined tiles were another map's */for(const [id,z] of Object.entries(saved))if(era.ZONES[id]?.gen&&(!owns||owns(id))){const v=ZoneGenerator.generate(0,{...era.ZONES[id].gen,width:15,height:15}).version;this.zones.set(id,(z.gv||1)===v?this.fresh(id,z.seed,z.mined,z.regenIn,z.resetIn):this.fresh(id,z.seed));}}catch(e){console.error('Ignoring unreadable zones.json:',e.message);}}
+  if(saved||this.file&&fs.existsSync(this.file)){try{saved??=JSON.parse(fs.readFileSync(this.file,'utf8'));if(saved._mission&&typeof saved._mission==='object'){const m=saved._mission;this.mission={...this.mission,...m,active:era.ZONES[m.active]?.mission?m.active:null};}/* a zone saved from an older map generator (smaller 2019-size caves) starts over: its mined tiles were another map's */for(const [id,z] of Object.entries(saved))if(era.ZONES[id]?.gen&&(!owns||owns(id))){const v=ZoneGenerator.generate(0,{...era.ZONES[id].gen,width:15,height:15}).version;this.zones.set(id,(z.gv||1)===v?this.fresh(id,z.seed,z.mined,z.regenIn,era.ZONE_RESET_SECONDS>0?z.resetIn:null):this.fresh(id,z.seed));}}catch(e){console.error('Ignoring unreadable zones.json:',e.message);}}
  }
  fresh(id,seed=0,mined=[],regenIn=null,resetIn=era.ZONE_RESET_SECONDS||null){if(era.ZONES[id].mission){regenIn=null;resetIn=null;}const g=ZoneGenerator.generate(seed,era.ZONES[id].gen);let total=0;for(const v of g.solid)total+=v;return {id,seed,grid:g,mined:new Set(mined),total,regenIn,resetIn};}
  zone(id){if(!era.ZONES[id]?.gen)return null;let z=this.zones.get(id);if(!z){z=this.fresh(id);this.zones.set(id,z);}return z;}
@@ -90,7 +90,7 @@ class ZoneBus{
   const second=Math.floor(this.clock)!==Math.floor(this.clock-dt);
   for(const z of this.zones.values()){
    if(era.ZONES[z.id].mission){if(second)for(const [r,x] of ext)if(x.zone===z.id)r.game.zone.setRegenTimer(null,null);continue;}
-   if(z.regenIn==null&&z.mined.size>=z.total*era.REGEN.clearFraction){z.regenIn=era.REGEN.delaySeconds;this.dirty=true;}
+   if(z.regenIn==null&&era.regenDue(z.mined.size,z.total,z.grid.solid.length)){z.regenIn=era.REGEN.delaySeconds;this.dirty=true;}
    if(z.regenIn!=null)z.regenIn-=dt;if(z.resetIn!=null)z.resetIn-=dt;
    if(z.regenIn!=null&&z.regenIn<=0||z.resetIn!=null&&z.resetIn<=0){this.regenerate(z.id,ext);continue;}
    if(second){this.dirty=true;for(const [r,x] of ext)if(x.zone===z.id)r.game.zone.setRegenTimer(z.regenIn,z.resetIn);}

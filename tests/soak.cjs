@@ -9,7 +9,7 @@ const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-soak-'));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),pick=a=>a[Math.floor(Math.random()*a.length)],rnd=(a,b)=>a+Math.random()*(b-a);
 const TYPES=['wrench','block','ladder','walkway','net','iron','fabricator','embiggener','shrinker','thruster','turret','starter','explosives','fuel','glass','storage','wedge','walkway_wedge','shredder','ammo','hatch','starter_hatch','starter_rc','ejector','pusher','punch','booster','repair','flux','pusher_block'];
 const CRAFT=['wrench','block','ladder','walkway','net','fuel','ammo','hatch','pusher','pusher_block','wedge','shredder','repair'];
-const serverLog=[];const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,DATA_DIR:dataDir,DEV_TOKEN:DEV,HOST:'127.0.0.1'}});
+const serverLog=[];const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,NEW_SHIP_ZONE:'freeport',DATA_DIR:dataDir,DEV_TOKEN:DEV,HOST:'127.0.0.1'}});
 srv.stdout.on('data',d=>serverLog.push(String(d)));srv.stderr.on('data',d=>serverLog.push('ERR '+String(d)));
 const stats={snapshots:0,bytes:0,maxBytes:0,errors:{},unexpectedClose:0,invariant:[],leaks:0,reconnects:0,travels:0,actions:0,gaps:[]};
 function client(name,admin=false){return new Promise((resolve,reject)=>{const ws=new WebSocket(`ws://127.0.0.1:${PORT}/play`,{headers:{origin:`http://127.0.0.1:${PORT}`}});const c={ws,name,seq:0,snap:null,room:null,closing:false,notices:[],lastSnapAt:0};

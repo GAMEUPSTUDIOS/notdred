@@ -12,7 +12,9 @@ if(!process.env.DEV_TOKEN){const f=path.join(dataDir,'dev-token.txt');let t='';t
 if(process.env.DEV_TOKEN.length<12)console.warn('[security] DEV_TOKEN is short ('+process.env.DEV_TOKEN.length+' characters): anyone who guesses it gets the dev menu and live code. Use 12 or more random characters.');
 const cliPort=process.argv.indexOf('--port');const port=Number(process.env.PORT||(cliPort>=0?process.argv[cliPort+1]:8080));
 // Limits. Stored ships are cheap (a file); loaded ships each run two physics worlds and cost CPU.
-const MAX_LOADED=Number(process.env.MAX_LOADED_SHIPS||16),MAX_STORED=500,MAX_OWNED=4,MAX_CREW=8,IDLE_UNLOAD_MS=Number(process.env.IDLE_UNLOAD_MS||era.RETURN_SECONDS*1000),SAVE_INTERVAL_MS=Number(process.env.SAVE_INTERVAL_MS||10000),RETURN_MS=Number(process.env.SHIP_RETURN_MS||era.RETURN_SECONDS*1000);
+const MAX_LOADED=Number(process.env.MAX_LOADED_SHIPS||16),MAX_STORED=500,MAX_OWNED=4,MAX_CREW=8,IDLE_UNLOAD_MS=process.env.IDLE_UNLOAD_MS?Number(process.env.IDLE_UNLOAD_MS):null,SAVE_INTERVAL_MS=Number(process.env.SAVE_INTERVAL_MS||10000),RETURN_MS=process.env.SHIP_RETURN_MS?Number(process.env.SHIP_RETURN_MS):null;
+// Derelict timer (era.js, ℵ16): 30 s in safe zones, 5 minutes elsewhere, unless set in the environment.
+const derelictMs=(r,override)=>override??era.derelictSeconds(zoneOf(r))*1000;
 const rooms=new Map(),sessions=new Map(),clients=new Set(),uidSockets=new Map();const id=()=>crypto.randomBytes(12).toString('hex');
 
 // ---- Ship records ----------------------------------------------------------------------------------------
@@ -20,15 +22,19 @@ const rooms=new Map(),sessions=new Map(),clients=new Set(),uidSockets=new Map();
 // (and for a minute afterwards), so the room limit counts active ships, not stored ones.
 // A record exists for every saved ship; its simulation runs on a shard (see "Shards" below) only while it is loaded:
 // `loaded` and `shard` say where; `info` is what that shard last reported (name, score, zone).
-function record(name,owner,saved,rid=id()){if(rooms.size>=MAX_STORED)throw Error('Server ship storage is full');const r={id:rid,name:era.cleanShipName(name)||era.randomShipName(),owner,ranks:{},log:[],people:{},bans:{},votes:{},tempBans:{},motd:'',private:false,invite:crypto.randomBytes(9).toString('hex'),saved:saved||null,loaded:false,loading:null,unloading:null,shard:null,info:null,members:new Set(),emptySince:Date.now(),lastGood:saved||null};rooms.set(r.id,r);return r;}
+// A new ship's first zone: a random spawn zone (Finch I or II, era.SPAWN_ZONES). NEW_SHIP_ZONE (a zone id) overrides
+// it — 'freeport' starts new ships in Freeport I instead.
+function newShipZone(){const z=process.env.NEW_SHIP_ZONE;if(z&&era.ZONES[z])return era.ZONES[z].kind==='safe'?null:z;return era.SPAWN_ZONES[Math.floor(Math.random()*era.SPAWN_ZONES.length)];}
+function record(name,owner,saved,rid=id()){if(rooms.size>=MAX_STORED)throw Error('Server ship storage is full');const r={id:rid,name:era.cleanShipName(name)||era.randomShipName(),owner,ranks:{},log:[],people:{},bans:{},votes:{},tempBans:{},newZone:saved?null:newShipZone(),motd:'',private:false,invite:crypto.randomBytes(9).toString('hex'),saved:saved||null,loaded:false,loading:null,unloading:null,shard:null,info:null,members:new Set(),emptySince:Date.now(),lastGood:saved||null};rooms.set(r.id,r);return r;}
 function loadedCount(){let n=0;for(const r of rooms.values())if(r.loaded||r.loading)n++;return n;}
 // Where a ship spawns (spawnInFreeport, room-runtime.js): the Freeport it was left in, or the one tied to its combat zone.
 function spawnZone(saved){const z=saved?.zone||era.START_ZONE;return era.ZONES[z]?.kind==='safe'?z:(era.HOME_FREEPORT[z]||era.START_ZONE);}
 // Loading a ship: the shard that owns the Freeport it spawns in creates its simulation (a Promise; one load at a time).
 function load(r){if(r.loaded)return Promise.resolve();if(r.loading)return r.loading;if(r.unloading)return r.unloading.then(()=>load(r));
  if(loadedCount()>=MAX_LOADED){const idle=[...rooms.values()].filter(x=>x.loaded&&!x.members.size).sort((a,b)=>a.emptySince-b.emptySince)[0];if(idle)unload(idle);else return Promise.reject(Error('Server is busy: every ship slot is crewed. Try again soon.'));}
- const shard=zoneOwner[spawnZone(r.saved)]??0,saved=r.saved??r.lastGood;
- r.loading=request(shard,{t:'load',id:r.id,name:r.name,saved,spawn:true}).then(res=>{if(res.ok===false)throw Error(res.error||'Could not load the ship.');r.loaded=true;r.shard=shard;r.info={name:r.name,score:r.score??r.lastGood?.score??0,zone:res.zone||spawnZone(saved)};r.saved=null;logEvent(r,r.loader||null,'loaded the ship.','load');r.loader=null;}).finally(()=>{r.loading=null;});return r.loading;}
+ /* a brand-new ship spawns in a random spawn zone (era.SPAWN_ZONES: Finch I or II, ℵ17); a saved one in its Freeport */const fresh=!r.saved&&!r.lastGood&&era.ZONES[r.newZone]&&era.ZONES[r.newZone].kind!=='safe'?r.newZone:null;
+ const shard=zoneOwner[fresh||spawnZone(r.saved)]??0,saved=r.saved??r.lastGood;
+ r.loading=request(shard,{t:'load',id:r.id,name:r.name,saved,spawn:true,...(fresh?{zone:fresh}:{})}).then(res=>{r.newZone=null;if(res.ok===false)throw Error(res.error||'Could not load the ship.');r.loaded=true;r.shard=shard;r.info={name:r.name,score:r.score??r.lastGood?.score??0,zone:res.zone||spawnZone(saved)};r.saved=null;logEvent(r,r.loader||null,'loaded the ship.','load');r.loader=null;}).finally(()=>{r.loading=null;});return r.loading;}
 function unload(r){if(!r.loaded)return r.unloading||Promise.resolve();r.loaded=false;r.unloading=shipRequest(r,{t:'unload'}).then(res=>{if(res.state)writeShip(r,res.state);r.saved=r.lastGood;}).catch(e=>console.error('Unload failed',r.id,e.message)).finally(()=>{r.unloading=null;});return r.unloading;}
 function zoneOf(r){return (r.loaded?r.info?.zone:null)||r.saved?.zone||r.lastGood?.zone||'freeport';}
 function info(r){if(r.loaded&&r.info){r.name=r.info.name||r.name;r.score=r.info.score;return r.info;}return {name:r.name,score:r.score??r.lastGood?.score??0,zone:r.lastGood?.zone||'freeport'};}
@@ -97,7 +103,7 @@ async function chat(ws,text,comms=false){const r=ws.room;if(!r)throw Error('Join
 // (?ship=<id>&key=<invite>). The captain, and people the captain made crew, can always see and rejoin them.
 const insider=(r,ws)=>!!ws&&(r.owner===ws.owner||['captain','crew'].includes(r.ranks?.[ws.owner]));
 const mayJoin=(r,ws,key)=>!r.private||insider(r,ws)||ws.admin||(typeof key==='string'&&key===r.invite);
-function list(ws){return [...rooms.values()].filter(r=>!r.private||insider(r,ws)).map(r=>({private:!!r.private,id:r.id,name:info(r).name,players:r.members.size,maxPlayers:MAX_CREW,zone:zoneOf(r),mine:!!ws&&r.owner===ws.owner,rank:ws?rankOf(r,ws):'guest',crew:[...r.members].map(m=>String(m.name||'').slice(0,24)).slice(0,8),tag:shipTag(r),returnIn:r.members.size||r.returned?0:Math.max(0,Math.ceil((RETURN_MS-(Date.now()-r.emptySince))/1000))}));}
+function list(ws){return [...rooms.values()].filter(r=>!r.private||insider(r,ws)).map(r=>({private:!!r.private,id:r.id,name:info(r).name,players:r.members.size,maxPlayers:MAX_CREW,zone:zoneOf(r),mine:!!ws&&r.owner===ws.owner,rank:ws?rankOf(r,ws):'guest',crew:[...r.members].map(m=>String(m.name||'').slice(0,24)).slice(0,8),tag:shipTag(r),returnIn:r.members.size||r.returned?0:Math.max(0,Math.ceil((derelictMs(r,RETURN_MS)-(Date.now()-r.emptySince))/1000))}));}
 for(const file of fs.readdirSync(dataDir).filter(f=>/^[a-f0-9]+\.json$/.test(f))){try{const d=JSON.parse(fs.readFileSync(path.join(dataDir,file)));{const r=record(d.name,d.owner,codec.decode(d.ship),d.id);r.ranks=d.ranks&&typeof d.ranks==='object'?d.ranks:{};r.log=Array.isArray(d.log)?d.log.slice(-LOG_MAX):[];r.bans=d.bans&&typeof d.bans==='object'?d.bans:{};r.private=d.private===true;if(typeof d.invite==='string'&&/^[a-f0-9]{18}$/.test(d.invite))r.invite=d.invite;r.motd=typeof d.motd==='string'?cleanMotd(d.motd):'';r.people=d.people&&typeof d.people==='object'?d.people:{};r.emptySince=0;}}catch(e){console.error('Skipped invalid save',file,e.message);}}
 
 // The once-a-minute save skips a ship whose state and settings haven't changed since its last save (play time alone
@@ -274,12 +280,12 @@ let egress={since:Date.now(),kbps:0};const egressTimer=setInterval(()=>{egress.k
 function shardTickMs(){return Math.max(0,...shards.map(x=>x.perf?.tickMs||0));}
 function last10s(){const l=shards.map(x=>x.perf?.last10s).filter(Boolean);if(!l.length)return null;return {worstMs:Math.max(...l.map(x=>x.worstMs)),fellBehindPct:Math.max(...l.map(x=>x.fellBehindPct)),avgMs:Math.max(...l.map(x=>x.avgMs)),egressKBps:egress.kbps};}
 function zoneCounts(){const z={};for(const x of shards)for(const [k,n] of Object.entries(x.zoneCounts||{}))z[k]=(z[k]||0)+n;return z;}
-const saves=setInterval(()=>{saveZones();for(const r of rooms.values())if(r.loaded&&!r.members.size&&Date.now()-r.emptySince>IDLE_UNLOAD_MS)unload(r);},SAVE_INTERVAL_MS);
-// Empty ships: a minute after the last crew member leaves, the ship is sent back to the Freeport tied to its zone
+const saves=setInterval(()=>{saveZones();for(const r of rooms.values())if(r.loaded&&!r.members.size&&Date.now()-r.emptySince>derelictMs(r,IDLE_UNLOAD_MS))unload(r);},SAVE_INTERVAL_MS);
+// Empty ships: once the derelict timer runs out after the last crew member leaves, the ship is sent back to the Freeport tied to its zone
 // (and unloaded). Ships not in memory just get the flag and go home the next time they load.
-function returnEmptyShips(){const now=Date.now();for(const r of rooms.values()){if(r.members.size||r.returned||now-r.emptySince<RETURN_MS)continue;r.returned=true;{const z=zoneOf(r),home=era.HOME_FREEPORT[z];if(home&&home!==z&&era.ZONES[z]?.kind!=='safe')logEvent(r,null,'despawned and was returned to '+era.ZONES[home].name+' (empty for '+Math.round(RETURN_MS/60000)+' minutes).','zone');}
+function returnEmptyShips(){const now=Date.now();for(const r of rooms.values()){if(r.members.size||r.returned||now-r.emptySince<derelictMs(r,RETURN_MS))continue;r.returned=true;{const z=zoneOf(r),home=era.HOME_FREEPORT[z];if(home&&home!==z&&era.ZONES[z]?.kind!=='safe')logEvent(r,null,'despawned and was returned to '+era.ZONES[home].name+' (empty for '+Math.round(derelictMs(r,RETURN_MS)/1000)+' seconds).','zone');}
  if(r.loaded&&!r.loading){r.loaded=false;r.unloading=shipRequest(r,{t:'returnHome'}).then(res=>{if(res.state)writeShip(r,res.state);r.saved=r.lastGood;}).catch(e=>console.error('Return failed',r.id,e.message)).finally(()=>{r.unloading=null;});}}}
-const returns=setInterval(returnEmptyShips,Math.min(1000,RETURN_MS/4));
+const returns=setInterval(returnEmptyShips,Math.min(1000,(RETURN_MS??era.DERELICT_SECONDS.safe*1000)/4));
 // ---- Nightly backups ---------------------------------------------------------------------------------------------
 // Once a night (BACKUP_HOUR, server time; 3 by default, before the 04:30 update) every loaded ship is saved and the
 // whole data folder is copied to backups/<date-time>/ beside it (BACKUP_DIR to choose another place). The newest

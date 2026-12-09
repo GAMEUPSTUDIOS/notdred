@@ -1,7 +1,7 @@
 # notdred
 a faithful modular, and easily moddable recreation of drednot.io or dredark.
 
-**Current version:** notdred.io — v51 (ℵ30 build)
+**Current version:** notdred.io — v78 (ℵ30 build)
 
 *Formerly "Freeport Shipyard".* An unofficial, fan-made recreation of drednot.io (Deep Space Airships) as it was in 2019; not affiliated with drednot.io.
 
@@ -21,37 +21,42 @@ Freeport I ── Finch I ──┐               ┌── Finch II ── Free
 ```
 
 - Freeport I, II and III are safe zones with docks; weapons are disabled.
-- Finch I keeps the original cave map exactly and has 20 red bots.
-- Finch II has wider caves and 24 red bots.
-- Sparrow I has the richest diamond-tile ore (3× Finch I, per the wiki), 8 red bots, 14 blue rammers (ℵ15 contact-damage bots) and 2 green bots (ℵ25).
+- **New ships start in Finch I or Finch II**, at random (ℵ17's spawn zones). A ship loaded from the ship list comes back in a Freeport.
+- Finch I keeps the original cave map exactly and has 40 red bots. Finch II has wider caves and 60 red bots. Sparrow I has the richest diamond-tile ore (3× Finch I, per the wiki), 24 red bots, 28 blue rammers (ℵ15 contact-damage bots) and 2 green bots ("Only two will spawn at a time", ℵ25). The changelog gives no bot counts; these are for caves 3× the 2019 size.
+- **PvP in every combat zone.** ℵ28 re-enabled PvP in both Finch zones. A ship's combat rating (ℵ27++) is players × 400 + RC turrets × 100 + (width + height) × 20; in Finch, a ship rated over 2500 fires its turrets 60% slower (the ℵ30 penalty). The minimap shows the rating when it applies.
 - Combat-zone portals are placed from each zone's cave seed. The first one always sits on the entry cavern at (0,0).
 - Fly onto a portal and press Q at the helm. As the 2019 Help page says, you arrive at a random position in the linked zone.
 
-**Scheduled reset.** Every combat zone resets with a new layout every 3 hours (`ZONE_RESET_SECONDS` in `era.js`; 0 turns it off). The minimap shows the time remaining.
+**Regeneration (ℵ25/ℵ25+).** A zone regenerates once 90% of its rock is destroyed, or once its open tiles have grown by 5% of all the map's tiles, whichever comes first. A 10-minute countdown shows on the minimap, then the zone rebuilds with a new seed. There is no timed reset (ℵ25: zones "only regenerate" this way).
 
-**Regeneration (ℵ25/ℵ25+).** Once 80% of a zone's rock is cleared, a 10-minute countdown appears on the minimap. When it ends, the zone rebuilds with a new seed.
+**Flux (ℵ30).** Green bots drop flux crystals instead of the handheld pusher. Flux crafts the handheld pusher and the new stationary pusher, and recycling a handheld pusher gives flux back. The stationary pusher is a 1×1 background machine: press R to aim its beam, and it drives cargo, boxes and players until the beam meets a solid tile.
 
-**Flux (ℵ30).** Green bots drop flux crystals instead of the handheld pusher. Flux crafts the handheld pusher and the new stationary pusher. The stationary pusher is a 1×1 background machine: press R to aim its beam, and it drives cargo, boxes and players until the beam meets a solid tile.
+**Drops.** Red bots drop resources (iron and explosives); blue bots drop ammo and sometimes a rare RC, burst or auto turret; red bots get a rare one a third as often (ℵ19, ℵ28). Drop boxes have 300 HP, can't be damaged for their first 5 seconds or by bots, and lose 1 HP every 2 seconds, so they vanish after 10 minutes (ℵ25).
 
-**Still in this codebase but added to drednot.io after ℵ30.** These are listed in `era.js`:
-- Fuel-burning placeable thrusters and fuel (ℵ35, November 2019)
+**Still in this codebase but added to drednot.io after ℵ30.** These are listed in `era.js`. Each follows the changelog entry that added it:
+- Colored panels (ℵ31): R picks the colour for new panels; clicking a panel with one in hand copies its colour.
+- Overworld drop boxes merging and the 8×8 shrink limit (ℵ32), missions, The Pits as a mission, Canary and its square bots, item loaders (ℵ33), Freeport anchors (ℵ34), fuel-burning thrusters, fuel and slug ammo (ℵ35), silica and glass (ℵ40).
 
 **Missions (ℵ33): The Pits and Canary.**
-- Every 45 minutes a mission zone opens for 20 minutes, alternating between The Pits and Canary, each time with a fresh layout.
+- Every 45 minutes a mission zone opens for 15 minutes, alternating between The Pits and Canary, each time with a fresh layout.
 - While a mission runs, a gold portal opens in Sparrow I (not in the Freeports or other zones). When it closes, ships still inside are sent home to Freeport I.
-- **The Pits** has full PvP, brown brick caves, red and blue bots, and 3 exits. It starts with 6 treasure blocks, and another appears every 5 minutes (ℵ25). Each treasure block drops one roll of `TREASURE_LOOT`.
-- **Canary** has no PvP and few bots. It is all about mining: its rock has rich iron seams and flux seams.
+- **The Pits** has full PvP, brown brick caves, red and blue bots, and 3 exits. It starts with 15 treasure blocks (ℵ25: "5-6 per pit", three pits), and another appears every 5 minutes (ℵ25). Each treasure block drops one roll of `TREASURE_LOOT`.
+- **Canary** has PvP and few bots besides its square bots. It is all about mining: its rock has rich iron seams and flux seams.
 - Dev menu (F2) → *Missions*:
   - **Spawn mission now** (pick the zone).
   - **End current mission**.
   - **Advance 5 min**: adds a treasure block.
 - On a server, the zone bus runs one schedule for every ship.
 
+**Empty ships (ℵ16 derelict timer).** 30 seconds after the last crew member leaves a ship in a safe zone, or 5 minutes elsewhere, the ship is saved and leaves the world (one in a combat zone is returned to the Freeport tied to that zone).
+
 **Critical ships.**
 - With shields up, shots stop at the hull and drain shields.
-- Once shields are down, shots phase through the hull (ℵ26) and hit the first tile in their path. Each hit takes `TILE_DAMAGE_FACTOR` × damage off that tile until it breaks; the next tile in line is hit after that. A path with nothing in it lets the shot fly out the other side.
+- Once shields are down, shots phase through the hull (ℵ26). Wall blocks and doors always stop a round and take the hit; any other object is hit 33% of the time, and otherwise the round flies on past it (ℵ26). Each hit takes `TILE_DAMAGE_FACTOR` × damage off that piece until it breaks. A path with nothing in it lets the shot fly out the other side.
+- A broken piece is ejected as loot with whatever it held; 10% of the time the piece itself is lost (ℵ26).
 - Hull tiles never break. A hit on the hull may instead shrink that side by one row (ℵ28), but never below 8×8 (ℵ32). Tiles in the cut strip break off as loot, and corner attachments slide inward.
-- Starter thrusters, starter RCs, the starter hatch and the starter fabricator are never destroyed or ejected (ℵ26). They also block a shrink that would cut them off.
+- Starter thrusters, starter RCs, the starter hatch and the starter fabricator are never damaged, destroyed or ejected (ℵ26). They also block a shrink that would cut them off.
+- Thrust is halved while a ship is critical (ℵ28). There is no critical timer: a critical ship stays where it is until its shields recover (ℵ26).
 - Loose cargo near a hit is knocked about. Stacks right at the hit are blown out of the hull as loot, never deleted.
 - A damaged block, tile or attachment darkens as it loses health and shows a health bar across its top: green, then yellow, then blinking red below 30%.
 
@@ -226,6 +231,16 @@ Neither is ever switched on by itself; the page only offers them.
   - **Frame rate (v57):** the page keeps several picture requests in flight (3, or 2 in IE ≤ 7, which opens only two connections per server) and the server hands each its own newer frame, so the frame rate is no longer capped at one picture per round trip: with 60 ms to the server it's ~30 fps (was 15), with 120 ms ~23 (was ~8).
   - **Manage ship (v57):** the right-hand *Manage ship* box shows the ship name (captains rename it), who can join (public / private) with the invite links for classic and the full game, everyone who's been aboard with their rank (captains set ranks, kick, ban/unban; crew vote-kick guests), and the ship log.
   - **notdred.exe** includes classic mode and listens on your home network too: its window prints `http://<this PC's address>:8080/classic` for old computers in the house (Windows may ask to allow it through the firewall the first time — allow it on private networks).
+
+## Matched to the changelog (v78)
+Every rule below now follows drednot.io's changelog as it stood at ℵ30 (5 September 2019). Where the changelog gives no number, the value stays marked PLACEHOLDER in `era.js`. Features added after ℵ30 follow the entry that added them. This replaces several rules from earlier versions of this clone.
+- **Zones:** PvP in both Finch zones (ℵ28), with the combat-rating fire-rate penalty in Finch (ℵ27++/ℵ30). No silver bots; red bots take their places. New ships start in Finch I or II (ℵ17). No timed zone reset; regeneration at 90% destroyed or +5% open tiles (ℵ25/ℵ25+). Missions last 15 minutes (ℵ33); Canary no longer runs 3 hours or ends early.
+- **Building:** blocks go up and come down in 0.2 seconds, other objects in 1 second, and resizing takes 1 second (ℵ29+). Dismantling with the wrench is now timed too. 32 signs per ship (ℵ30). Minimum ship size 4×4 (ℵ16). Paint blocks are now called colored panels (ℵ31).
+- **Combat:** standard ammo does 100 a round (breaker is "twice standard", ℵ14; punch, yank and trash do "the same damage as standard"). Turret controllers work two turrets (ℵ21). Burst turrets hold 16 rounds, like every turret (32 came in ℵ33). Critical ships: the 33% hit chance, 10% deletion, starter immunity and halved thrust described above; no towing (ℵ26).
+- **Loot:** green bots drop flux instead of a handheld pusher (ℵ30); no golden shredder drops or recipe (ℵ19); red bots drop iron and explosives; rare turret drops from blue and red bots (ℵ19/ℵ28); drop boxes have 300 HP and despawn in 10 minutes (ℵ25). The recycler returns 80% (ℵ25), and a handheld pusher recycles into flux (ℵ30).
+- **Other:** empty ships leave after 30 seconds in safe zones, 5 minutes elsewhere (ℵ16). Loose items inside ships are capped at 30 m/s (ℵ16+).
+- Server setting for hosts and tests: `NEW_SHIP_ZONE=freeport` starts new ships in Freeport I instead.
+- The C++ core on the `cpp-core` branch still has the old rules; it needs the same changes before it replaces the JavaScript.
 
 ## Paint is the background; plainer screens (v77)
 - **Paint blocks paint the ship's background.** A painted cell is a flat colour on the back layer, with no block sprite on it. It isn't solid: crew, items and beams pass through it, and a ladder, walkway, block or machine can stand on a painted cell. Dismantling takes off whatever stands on the cell first, then the paint. Paint is saved, restored and shown to other ships as before. Shrinking the ship across painted cells still asks you to clear them first.

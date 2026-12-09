@@ -108,7 +108,7 @@ function poll(){if(!S){polling=0;return;}req('/classic/poll?s='+S,function(o){va
   if(m.type=='rooms'){showRooms(m.rooms);showLobby();}else if(m.type=='joined')showGame();else if(m.type=='chat')chatLine(m);else if(m.type=='error')note(m.message);else if(m.type=='motd')setMotd(m);else if(m.type=='crew'){crewRep=m;drawManage();}else if(m.type=='shipsettings'){shipSet=m;drawManage();}}
   if(o&&o.status){if(!inGame)showGame();status(o.status);}setTimeout(poll,600);});}
 function status(st){var h='',i,s,c;lastStatus=st;piloting=st.piloting?1:0;
- h='<b>'+esc(st.ship)+'</b> &middot; '+esc(st.zone)+' <span class="small">'+esc(st.blurb)+'</span><br>Shields '+st.hp+' / '+st.maxHp+(st.critical?' <span class="warn">CRITICAL &middot; returning to Freeport in '+st.critical+' s</span>':'')+' &middot; you are <span class="'+rankClass(st.rank)+'">'+esc(st.rank)+'</span>'+(st.piloting?' &middot; <b>at the helm</b>':'')+'<br><span class="small">'+esc(st.mission)+'</span>';
+ h='<b>'+esc(st.ship)+'</b> &middot; '+esc(st.zone)+' <span class="small">'+esc(st.blurb)+'</span><br>Shields '+st.hp+' / '+st.maxHp+(st.critical?' <span class="warn">CRITICAL</span>':'')+' &middot; you are <span class="'+rankClass(st.rank)+'">'+esc(st.rank)+'</span>'+(st.piloting?' &middot; <b>at the helm</b>':'')+'<br><span class="small">'+esc(st.mission)+'</span>';
  $('hud').innerHTML=h;h='';showMotdBox();
  for(i=0;i<5;i++){s=st.slots[i];h+='<button class="slot'+(st.selected==i?' sel':'')+'" onclick="tap(\''+(i+1)+'\')">'+(i+1)+'. '+(s?esc(s.name)+' x'+s.count:'empty')+'</button> ';}
  $('slots').innerHTML=h;h='';for(i=0;i<st.crew.length;i++){c=st.crew[i];h+='<span class="'+rankClass(c.rank)+'">'+esc(c.rank.charAt(0).toUpperCase())+'</span> '+esc(c.name)+'<br>';}$('crew').innerHTML=h;

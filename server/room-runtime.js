@@ -8,7 +8,7 @@ const crew=new Map();let currentCrew=null,roomOwner=null;
 let actor=null;
 // Snapshot numbers are rounded to millimetres: invisible on screen, roughly halves the payload.
 function roundReplacer(k,v){return typeof v==='number'&&!Number.isInteger(v)?Math.round(v*1000)/1000:v;}
-const personalNames=['player','slots','stackCounts','selected','tool','piloting','climbing','ladderX','ladderCooldown','jumpTime','jumpWas','grounded','facing','keys','buildRotation','buildJob','activeFab','pusherPull','pusherHeld','pusherVisual','mouse','manning'];
+const personalNames=['player','slots','stackCounts','selected','tool','piloting','climbing','ladderX','ladderCooldown','jumpTime','jumpWas','grounded','facing','keys','buildRotation','buildJob','activeFab','pusherPull','pusherHeld','pusherVisual','mouse','manning','paintBrush'];
 function storeCrew(){if(!currentCrew)return;Object.assign(currentCrew,{player,slots,stackCounts,selected,tool,piloting,climbing,ladderX,ladderCooldown,jumpTime,jumpWas,grounded,facing,keys,buildRotation,buildJob,activeFab,pusherPull,pusherHeld,pusherVisual,mouse,manning});}
 function bindCrew(id){storeCrew();currentCrew=crew.get(id);if(!currentCrew)return false;({player,slots,stackCounts,selected,tool,piloting,climbing,ladderX,ladderCooldown,jumpTime,jumpWas,grounded,facing,keys,buildRotation,buildJob,activeFab,pusherPull,pusherHeld,pusherVisual,mouse,manning=null}=currentCrew);W=H=0;zoom=1;cam={x:0,y:0};return true;}
 // A crew member's body: the same chamfered shape as the first crew member's, so later crew don't catch on tile seams.
@@ -69,6 +69,7 @@ function command(id,msg){if(!bindCrew(id))return;const m=currentCrew;const a=msg
  else if(a==='door'&&msg.cell&&Number.isInteger(msg.cell.x)&&Number.isInteger(msg.cell.y)){const t=terrainAt(msg.cell);if(t?.type==='door'&&tileInReach(t)&&setDoorAccess(t,msg.access))toast('Door: '+({captain:'captain only',crew:'crew and captain',guest:'everyone'})[msg.access]+'.');}
  else if(a==='spawnrank'&&msg.cell&&Number.isInteger(msg.cell.x)&&Number.isInteger(msg.cell.y)){const t=terrainAt(msg.cell);if(t?.type==='spawn'&&tileInReach(t)&&setSpawnRank(t,msg.rank))toast('Spawn point: '+({captain:'captain',crew:'crew',guest:'guests'})[msg.rank]+' spawn here.');}
  else if(a==='sign'&&msg.cell&&Number.isInteger(msg.cell.x)&&Number.isInteger(msg.cell.y)){const t=terrainAt(msg.cell);if(t?.type==='sign'&&tileInReach(t)){t.text=cleanSign(msg.text);}}
+ else if(a==='paint'&&msg.brush){const c=cleanColor(msg.color);if(c){paintBrush=c;toast('New colored panels: '+c+'.');}}
  else if(a==='paint'&&msg.cell&&Number.isInteger(msg.cell.x)&&Number.isInteger(msg.cell.y)){const t=paintCells.get(key(msg.cell.x,msg.cell.y)),c=cleanColor(msg.color);if(t&&c&&tileInReach(t)){t.color=c;}}
  else if(a==='pusher'&&msg.cell&&Number.isInteger(msg.cell.x)&&Number.isInteger(msg.cell.y)&&msg.settings&&typeof msg.settings==='object')configurePusher(msg.cell,msg.settings);
  else if(a==='hatch'&&msg.cell&&Number.isInteger(msg.cell.x)&&Number.isInteger(msg.cell.y))configureHatch(msg.cell,msg.mode,msg.items,{pull:!!msg.pull,requireOutput:!!msg.requireOutput});
@@ -119,6 +120,8 @@ function syncGhosts(list,selfId){const seen=new Set();const me=ship.getPosition(
 // spot, never docked: the Freeport it was left in, or — if it was left in a combat zone — the Freeport tied to that
 // zone. Returns where it went.
 function spawnInFreeport(){criticalFor=0;if(zoneDef().kind!=='safe'){snapshotZone();zone=homeFreeport();setupZone(true,'random');}else{docked=null;ship.setType('dynamic');ship.setFixedRotation(true);ship.setTransform(randomBerth(),0);ship.setLinearVelocity(V(0,0));zonePlaced=true;}updateShipMass();save(true);return {zone,x:ship.getPosition().x,y:ship.getPosition().y};}
+// A brand-new ship arrives at a random spot in its spawn zone (Finch I or II, era.SPAWN_ZONES).
+function spawnInZone(id){if(!ZONES[id])return spawnInFreeport();criticalFor=0;snapshotZone();zone=id;setupZone(true,'random');updateShipMass();save(true);return {zone,x:ship.getPosition().x,y:ship.getPosition().y};}
 // Inserting or removing a strip (embiggener/shrinker at a cut) rebuilds the ship from its saved state, physics worlds and
 // all. Only the crew member using the tool used to come along: everyone else stayed in the old, discarded world —
 // frozen, not shifted with the strip, and seen by their own page standing inside the new tiles, where they fell through

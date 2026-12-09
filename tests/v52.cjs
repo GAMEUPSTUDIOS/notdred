@@ -26,8 +26,9 @@ assert.ok(/pusher:\['item-pusher_hand'/.test(require('node:fs').readFileSync('di
  run2(`globalThis.rc=spawnMachine("recycler",V(1.5,${fy2-1}));player.setTransform(V(-1,${fy2}),0);storeCrew();`);const aim=run2(`(p=>({x:p.x,y:p.y}))(ship.getWorldPoint(V(1.5,${fy2-1})))`);
  for(const t of ['wrench','shredder','pusher']){run2(`bindCrew("c");giveItem("${t}",1);storeCrew();`);g.command('c',{action:'select',slot:run2(`(bindCrew("c"),slots.indexOf("${t}"))`),aim});g.command('c',{action:'remove',aim});
   assert.equal(run2(`(bindCrew("c"),slots.filter(x=>x==="${t}").length)`),t==='wrench'?1:0,t+' went into the recycler');assert.ok(run2('!!rc.job'),t+' is being recycled');st(240);assert.ok(!run2('rc.job'),'done');}
- assert.equal(run2('items.filter(i=>i.type==="pusher_block").length'),1,'the handheld pusher came out as a stationary pusher');
+ assert.equal(run2('items.filter(i=>i.type==="flux").reduce((n,i)=>n+i.count,0)'),6,'the handheld pusher came back as flux (ℵ30, 80% of 8)');
  run2('bindCrew("c");giveItem("wrench",1);storeCrew();');g.command('c',{action:'select',slot:run2('(bindCrew("c"),slots.indexOf("wrench"))'),aim});g.command('c',{action:'input',keys:{shift:true},held:false,aim});g.command('c',{action:'remove',aim});
+ assert.ok(run2('[...terrain.values()].some(t=>t.type==="recycler")'),'dismantling takes a moment (ℵ29+: 1 s for objects)');st(70);
  assert.ok(run2('![...terrain.values()].some(t=>t.type==="recycler")'),'Shift + right click with the wrench dismantles the recycler');}
 // A loader drops what the object it faces will never take; it waits (holding it) when the object only can't take it yet.
 {const g=createRoom(null,{});g.join('c','C',true,'captain');const run3=g.run,st=n=>{for(let i=0;i<n;i++)g.tick(1/60);};

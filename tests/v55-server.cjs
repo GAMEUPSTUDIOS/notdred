@@ -4,7 +4,7 @@
 const assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{WebSocket}=require('ws');
 const root=path.resolve(__dirname,'..');process.chdir(root);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),PORT=31000+Math.floor(Math.random()*900),dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-v55-'));
-let srv=null;const start=()=>{srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,DATA_DIR:dataDir}});};
+let srv=null;const start=()=>{srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,NEW_SHIP_ZONE:'freeport',DATA_DIR:dataDir}});};
 const until=async(f,ms=5000,label='condition')=>{const t=Date.now();while(!(await f())){if(Date.now()-t>ms)throw Error('Timed out: '+label);await sleep(40);}};
 function client(name,token){return new Promise((res,rej)=>{const ws=new WebSocket(`ws://127.0.0.1:${PORT}/play`,{headers:{origin:`http://127.0.0.1:${PORT}`}});const c={name,ws,snap:null,rooms:[]};ws.on('error',rej);
  ws.on('message',raw=>{const m=JSON.parse(raw);if(m.type==='hello')ws.send(JSON.stringify({type:'hello',protocol:1,name,token}));if(m.type==='welcome'){c.token=m.token;c.rooms=m.rooms;res(c);}if(m.type==='joined')c.room=m.room;if(m.type==='snapshot')c.snap=m.state;});c.send=o=>ws.send(JSON.stringify(o));});}

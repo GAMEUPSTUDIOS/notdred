@@ -93,7 +93,7 @@ function createShard({index,zoneOwner,savedZones,post,warm=true}){
   if(!r&&m.id!=null&&FORWARD.has(m.t)){const mv=movedTo.get(m.id);if(mv&&Date.now()-mv.at<10000){post({t:'forward',to:mv.to,msg:m});return;}}
   if(m.t==='load'||m.t==='adopt')movedTo.delete(m.id);
   try{switch(m.t){
-  case 'load':{if(r){reply(m.req,{ok:true,zone:r.game.zoneId()});break;}const n=makeRoom(m.id,m.name,m.saved);if(m.spawn){try{n.game.run('spawnInFreeport()');}catch(e){console.error('Spawn failed',m.id,e.message);}}reply(m.req,{ok:true,zone:n.game.zoneId()});break;}
+  case 'load':{if(r){reply(m.req,{ok:true,zone:r.game.zoneId()});break;}const n=makeRoom(m.id,m.name,m.saved);if(m.spawn){try{n.game.run(m.zone?'spawnInZone('+JSON.stringify(m.zone)+')':'spawnInFreeport()');}catch(e){console.error('Spawn failed',m.id,e.message);}}reply(m.req,{ok:true,zone:n.game.zoneId()});break;}
   case 'adopt':{if(r)dispose(r);const n=makeRoom(m.id,m.name,m.state.ship);n.tick=m.tick||0;n.lastGood=m.lastGood||null;n.game.adopt(m.state);for(const x of m.members||[])n.members.set(x.uid,member(x.uid,x.name,x.admin,x.rank));n.inbox=(m.inbox||[]).filter(([uid])=>n.members.has(uid));break;}
   case 'unload':{if(!r)return reply(m.req,{missing:true});const state=durable(r);dispose(r);reply(m.req,{state});break;}
   case 'returnHome':{if(!r)return reply(m.req,{missing:true});try{r.game.run('returnToFreeport("empty")');}catch(e){console.error('Return failed',r.id,e.message);}const state=durable(r);dispose(r);reply(m.req,{state});break;}

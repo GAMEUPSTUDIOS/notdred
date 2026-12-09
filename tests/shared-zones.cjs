@@ -22,14 +22,14 @@ arena('sparrow');assert.equal(sim('sparrow').api.fleet.size,2,'both hulls in one
 fire();assert.equal(B.run('shipHP'),B.run('shipMaxHP()')-era.AMMO.ammo.damage,'Sparrow: full PvP');assert.equal(A.run('shots.length'),0,'shot stops on the hull');
 assert.ok(B.run('notices=[...crew.values()][0].notices||[];notices.some(n=>n.includes("Alpha"))'),'target crew told who is shooting');
 const vBefore=B.run('ship.getLinearVelocity().x');fire('punch');assert.ok(B.run('ship.getLinearVelocity().x')>vBefore+1,'punch ammo knocks the target');
-arena('finch');fire();assert.equal(B.run('shipHP'),B.run('shipMaxHP()'),'Finch I: no PvP damage');assert.equal(A.run('shots.length'),0,'…but shots still stop on ships');
-arena('finch2');fire();assert.equal(B.run('shipHP'),B.run('shipMaxHP()')-era.AMMO.ammo.damage,'Finch II: starter-size ship deals full damage');
-A.run('bounds={l:-7,r:7,t:-5,b:4};rebuildShell();rebuildMounts();updateShipMass()');assert.equal(A.run('shipSize()'),150);arena('finch2');fire();
-assert.ok(Math.abs(B.run('shipHP')-(B.run('shipMaxHP()')-era.AMMO.ammo.damage*era.pvpMultiplier(150,'finch2')))<1e-6,'Finch II: 150-tile ship deals reduced damage');
-A.run('bounds={l:-9,r:9,t:-6,b:6};rebuildShell();rebuildMounts();updateShipMass()');assert.ok(A.run('shipSize()')>=220);arena('finch2');fire();assert.equal(B.run('shipHP'),B.run('shipMaxHP()'),'Finch II: big ship deals nothing');
-B.run('bounds={l:-9,r:9,t:-6,b:6};rebuildShell();rebuildMounts();updateShipMass()');A.run('bounds={l:-5,r:5,t:-4,b:3};rebuildShell();rebuildMounts();updateShipMass()');arena('finch2');fire();assert.equal(B.run('shipHP'),B.run('shipMaxHP()')-era.AMMO.ammo.damage,'Finch II: small ships can still hit big ones');
+arena('finch');fire();assert.equal(B.run('shipHP'),B.run('shipMaxHP()')-era.AMMO.ammo.damage,'Finch I: PvP (re-enabled in ℵ28)');
+arena('finch2');fire();assert.equal(B.run('shipHP'),B.run('shipMaxHP()')-era.AMMO.ammo.damage,'Finch II: PvP');
+// Combat rating (ℵ27++): players×400 + RC turrets×100 + (width+height)×20. Over 2500 in Finch: 60% fire-rate penalty (ℵ30).
+assert.equal(era.combatRating(1,2,{l:-5,r:5,t:-4,b:3}),400+200+(11+8)*20);
+assert.deepEqual(A.run(`(()=>{const b0=bounds;bounds={l:-30,r:30,t:-20,b:20};const f=[shipCombatRating(),fireRateFactor('finch'),fireRateFactor('finch2'),fireRateFactor('sparrow')];bounds=b0;return JSON.stringify(f);})()`),JSON.stringify([400+A.run('mounts.filter(m=>m.type==="turret").length')*100+(61+41)*20,1.6,1.6,1]),'a big ship fires 60% slower in Finch only');
+assert.equal(A.run("fireRateFactor('finch')"),1,'a starter-size ship is not slowed');
 B.run('bounds={l:-5,r:5,t:-4,b:3};rebuildShell();rebuildMounts();updateShipMass()');arena('freeport');fire();assert.equal(B.run('shipHP'),B.run('shipMaxHP()'),'safe zone');
-console.log('PASS: one shared world per zone; PvP per zone — Sparrow full, Finch I none, Finch II scaled by shooter size (full ≤110 tiles, none ≥220), safe zones none; punch knockback; hit notices.');
+console.log('PASS: one shared world per zone; PvP in Sparrow and both Finch zones (ℵ28), none in safe zones; combat rating over 2500 slows turret fire in Finch (ℵ30: 60%); punch knockback; hit notices.');
 
 // Ships collide instead of passing through each other.
 arena('sparrow');{const p=sim('sparrow').api.zsShip('A');sim('sparrow').api.zsPlaceShip('A',{x:p.x,y:p.y,vx:30,vy:0});}step(150);
@@ -41,24 +41,22 @@ arena('sparrow',0,0);A.run('ship.setTransform(V(0,0),0);zonePlaced=true');B.run(
 const rock=A.run('[...rocks.keys()][0]');assert.ok(B.run(`rocks.has(${JSON.stringify(rock)})`));sim('sparrow').run(`mineRock(${JSON.stringify(rock)},1)`);step(1);
 assert.equal(B.run(`rocks.has(${JSON.stringify(rock)})`),false,'mined rock removed from every ship');assert.equal(A.run(`rocks.has(${JSON.stringify(rock)})`),false);assert.ok(bus.zones.get('sparrow').mined.has(rock));
 const C=ship('C','Charlie');go(C,'sparrow');assert.equal(C.run(`rocks.has(${JSON.stringify(rock)})`),false,'late arrival sees the shared caves');
-// Regeneration is zone-wide: 80% cleared → 10-minute timer on every minimap → one new seed for every ship.
-const z=bus.zones.get('sparrow');for(let i=0;z.mined.size<z.total*.8;i++)z.mined.add('fake'+i);step(1,[A,B,C]);assert.equal(Math.round(z.regenIn),era.REGEN.delaySeconds);
+// Regeneration is zone-wide: threshold reached (ℵ25/ℵ25+) → 10-minute timer on every minimap → one new seed for every ship.
+const z=bus.zones.get('sparrow');for(let i=0;!era.regenDue(z.mined.size,z.total,z.grid.solid.length);i++)z.mined.add('fake'+i);step(1,[A,B,C]);assert.equal(Math.round(z.regenIn),era.REGEN.delaySeconds);
 step(61,[A,B,C]);assert.ok(Math.abs(A.run('zoneData.sparrow.regenIn')-(era.REGEN.delaySeconds-1))<1.1,'countdown reaches the minimap');
 z.regenIn=.01;const oldSeed=z.seed;step(1,[A,B,C]);const seed=bus.zones.get('sparrow').seed;assert.notEqual(seed,oldSeed);
 for(const r of [A,B,C]){assert.equal(r.run('zoneData.sparrow.seed'),seed);assert.equal(r.run('zoneData.sparrow.mined.length'),0);}assert.equal(A.run('rocks.size'),C.run('rocks.size'));
 // A crew's dev "regenerate" asks the bus instead of rerolling just its own copy.
 A.game.command('A-crew',{action:'dev',op:'regen'});step(1,[A,B,C]);const seed2=bus.zones.get('sparrow').seed;assert.notEqual(seed2,seed);assert.equal(B.run('zoneData.sparrow.seed'),seed2);
-// Scheduled 3-hour reset: one new seed for every ship in the zone; the timer reaches each minimap and
-// survives a server restart (zones.json).
-{const zz=bus.zones.get('sparrow');assert.ok(zz.resetIn>era.ZONE_RESET_SECONDS-120);step(61,[A,B,C]);assert.ok(Math.abs(A.run('zoneData.sparrow.resetIn')-zz.resetIn)<1.1,'reset timer on the minimap');
- zz.resetIn=.01;const before=zz.seed;step(1,[A,B,C]);const after=bus.zones.get('sparrow');assert.notEqual(after.seed,before);for(const r of [A,B,C])assert.equal(r.run('zoneData.sparrow.seed'),after.seed);assert.ok(after.resetIn>era.ZONE_RESET_SECONDS-1,'next cycle');
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-zones-'));const b1=new ZoneBus({dataDir:dir});b1.zone('finch').resetIn=1234;b1.dirty=true;b1.save();assert.equal(Math.round(new ZoneBus({dataDir:dir}).zone('finch').resetIn),1234,'remaining time survives a restart');fs.rmSync(dir,{recursive:true,force:true});}
+// No scheduled reset (ℵ25: zones "only regenerate when…"); a regeneration countdown survives a restart (zones.json).
+{const zz=bus.zones.get('sparrow');assert.equal(era.ZONE_RESET_SECONDS,0);assert.equal(zz.resetIn,null,'no timed reset (ℵ25)');const before=zz.seed;step(61,[A,B,C]);assert.equal(bus.zones.get('sparrow').seed,before,'the seed only changes on regeneration');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-zones-'));const b1=new ZoneBus({dataDir:dir});b1.zone('finch').regenIn=1234;b1.dirty=true;b1.save();assert.equal(Math.round(new ZoneBus({dataDir:dir}).zone('finch').regenIn),1234,'a running regeneration countdown survives a restart');fs.rmSync(dir,{recursive:true,force:true});}
 for(const r of [A,B,C])r.game.dispose();
 console.log('PASS: hull collisions, shared mining (incl. late arrivals), zone-wide regeneration countdown and seed, 3-hour scheduled reset (minimap timer, persisted), regeneration requests routed through the zone.');
 
 // ---- Real server over WebSockets ---------------------------------------------------------------------------
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),PORT=19000+Math.floor(Math.random()*900),DEV='shared-zones-dev',dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-shared-'));
-const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,DATA_DIR:dataDir,DEV_TOKEN:DEV,IDLE_UNLOAD_MS:'400',SAVE_INTERVAL_MS:'500'}});const log=[];srv.stderr.on('data',d=>log.push(String(d)));
+const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,NEW_SHIP_ZONE:'freeport',DATA_DIR:dataDir,DEV_TOKEN:DEV,IDLE_UNLOAD_MS:'400',SAVE_INTERVAL_MS:'500'}});const log=[];srv.stderr.on('data',d=>log.push(String(d)));
 function client(name,admin){return new Promise(res=>{const ws=new WebSocket(`ws://127.0.0.1:${PORT}/play`,{headers:{origin:`http://127.0.0.1:${PORT}`}});const c={ws,seq:0,msgs:[],snaps:[],errors:[],notices:[]};
  ws.on('message',raw=>{const m=JSON.parse(raw);c.msgs.push(m);if(m.type==='hello')ws.send(JSON.stringify({type:'hello',protocol:1,name,devToken:admin?DEV:undefined}));if(m.type==='welcome'){c.self=m.self;res(c);}if(m.type==='joined')c.room=m.room;if(m.type==='rooms')c.rooms=m.rooms;if(m.type==='error')c.errors.push(m.message);if(m.type==='snapshot'){c.snaps.push(m.state);c.notices.push(...(m.state.notices||[]));}});
  c.send=o=>ws.send(JSON.stringify(o));c.act=(action,x={})=>c.send({type:'action',action,seq:++c.seq,aim:{x:0,y:0},...x});});}

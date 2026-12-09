@@ -14,7 +14,7 @@ run(`addTerrain("recycler",${rx},${ry},0);addTerrain("loader",${rx-1},${fy},0);a
 
 // Feed: three stacks of 16 standard ammo, one after another on the feed loader's input tile.
 let fed=0;for(let k=0;k<3;k++){run(`spawnItem("ammo",V(${rx-2},${fy}),V(0,0),16)`);step(150);}
-fed=48;// 48 ammo cost 12 iron + 12 explosives; half back = 6 + 6.
+fed=48;// 48 ammo cost 12 iron + 12 explosives; 80% back = 9 + 9 (rounded down; ℵ25).
 step(900);
 assert.equal(sum('ammo',-99,99),0,'all ammo went in through the feed loader');
 // One item type per expando box (v66): the output loader puts the iron in and sets the explosives down beside it.
@@ -26,10 +26,10 @@ run(`spawnItem("iron",V(${rx-2},${fy}),V(0,0),10)`);step(200);
 assert.equal(run(`terrainAt({x:${rx-1},y:${fy}}).cargo.length`),0,'not held in the feed loader');assert.ok(run(`items.some(i=>i.type==="iron"&&i.count===10&&i.body.getPosition().x>${rx-.6})`)||run('box.materials.iron')===16,'dropped (and the unloader may carry it to the box)');
 run('for(const i of [...items])inside.destroyBody(i.body);items.length=0;');
 
-// A stationary pusher it makes (from a handheld pusher) is unloaded, not recycled again.
+// A handheld pusher gives back its flux (ℵ30; 80% of 8, rounded down: 6) — unloaded, not recycled again.
 run('box.materials={};resizeBox(box);');/* an empty box for the next type (one type per box) */
 run(`spawnItem("pusher",V(${rx-2},${fy}),V(0,0),1)`);step(400);
-assert.equal(run('box.materials.pusher_block||0'),1,'stationary pusher came out and stayed whole');
+assert.equal(run('box.materials.flux||0'),6,'six flux crystals came out and stayed whole');
 
 // Pushers can't load a recycler: a stack shoved against it passes it by, unrecycled (only loaders feed it).
 run(`for(const k of [${rx-1},${rx+3}]){const t=terrainAt({x:k,y:${fy}});if(t.f)interior.destroyFixture(t.f);terrain.delete(key(k,${fy}));}for(const i of [...items])inside.destroyBody(i.body);items.length=0;inside.destroyBody(box.body);boxes.splice(boxes.indexOf(box),1);addTerrain("pusher_block",${rx-3},${fy},0);spawnItem("ammo",V(${rx-1.6},${fy}),V(0,0),16);`);

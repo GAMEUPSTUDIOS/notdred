@@ -53,7 +53,7 @@ run('initialize();zone="sparrow";setupZone(true);for(const b of allBots())if(b.s
 assert.equal(run('shipHP'),run('shipMaxHP()')-era.BOT_TYPES.blue.contact);assert.equal(run('enemyShots.length'),run('shotsBefore'),'rammers do not shoot');assert.ok(run('blue.body.getLinearVelocity().x>0'),'knocked back off the hull');
 run('blue.body.setTransform(V(sp.x+e.r+BOT_TYPES.blue.radius+.1,sp.y),0);tickDungeon(.01)');assert.equal(run('shipHP'),run('shipMaxHP()')-era.BOT_TYPES.blue.contact,'contact cooldown');
 run('blue.contactCd=0;blue.body.setTransform(V(sp.x+e.r+BOT_TYPES.blue.radius+5,sp.y),0);tickDungeon(.01)');assert.equal(run('shipHP'),run('shipMaxHP()')-era.BOT_TYPES.blue.contact,'no damage at range');
-run('damageBot(1e9,"blue",0)');assert.ok(run('worldLoot.some(i=>i.type==="iron")&&worldLoot.some(i=>i.type==="ammo")'));
+run('damageBot(1e9,"blue",0)');assert.ok(run('worldLoot.some(i=>i.type==="ammo")&&!worldLoot.some(i=>i.type==="iron")'),'ℵ19: blue bots drop ammo (and rare items), red bots resources');
 // Bot state is per zone: killing Sparrow's greens does not touch Finch, and survives a round trip.
 run('initialize();piloting=true;player.setActive(false);travelZone("sparrow","entry");damageBot(1e9,"green",0);damageBot(1e9,"green",1);travelZone("finch","entry")');assert.equal(run('botsOf("red").length'),Z.finch.bots.red);assert.equal(run('botsOf("green").length'),0);
 run('travelZone("sparrow","entry")');assert.equal(run('botsOf("green").length'),0,'dead greens stay dead on return');assert.ok(run('zoneData.sparrow.bots.green.every(r=>r.dead)'));run('tickBotRespawn(BOT_RESPAWN_SECONDS)');assert.equal(run('botsOf("green").length'),2);
@@ -62,15 +62,16 @@ const v21=JSON.parse(JSON.stringify(run('initialize();zone="finch";setupZone(tru
 console.log('PASS: per-zone species counts, blue rammer contact/cooldown/knockback/no shots, drops, per-zone bot persistence and v21 save migration.');
 
 // --- Regeneration (ℵ25 / ℵ25+) ------------------------------------------------------------------------------
-run('initialize();zone="finch";setupZone(true);botsPaused=true;const total=rocks.size;const ids=[...rocks.keys()];for(const id of ids.slice(0,Math.floor(total*.79)))mineRock(id,1);tickDungeon(1/60)');assert.equal(run('zoneData.finch.regenIn'),undefined,'79% clear: no countdown');
-run('for(const id of [...rocks.keys()].slice(0,Math.ceil(total*.02)))mineRock(id,1);tickDungeon(1/60)');assert.ok(run('Math.abs(zoneData.finch.regenIn-600)<.1'),'80% clear: 10-minute countdown');
+// ℵ25: 90% of the rock destroyed; ℵ25+: or the open tiles grow by 5% of the whole map — whichever comes first.
+assert.equal(era.REGEN.clearFraction,.9);assert.equal(era.REGEN.emptyGrowth,.05);
+assert.ok(era.regenDue(90,100,10000)&&!era.regenDue(89,100,10000)&&era.regenDue(50,1000,1000)&&!era.regenDue(49,1000,1000));
+run('initialize();zone="finch";setupZone(true);botsPaused=true;const total=rocks.size,tiles=zoneGrid().solid.length,need=Math.min(Math.ceil(total*.9),Math.ceil(tiles*.05));const ids=[...rocks.keys()];for(const id of ids.slice(0,need-1))mineRock(id,1);tickDungeon(1/60)');assert.equal(run('zoneData.finch.regenIn'),undefined,'one tile short: no countdown');
+run('mineRock([...rocks.keys()][0],1);tickDungeon(1/60)');assert.ok(run('Math.abs(zoneData.finch.regenIn-600)<.1'),'threshold reached: 10-minute countdown');
 run('const oldSeed=zoneData.finch.seed||0;tickDungeon(599)');assert.equal(run('zoneData.finch.seed||0'),run('oldSeed'),'no regeneration before 10 minutes');run('tickDungeon(1.1)');assert.notEqual(run('zoneData.finch.seed'),run('oldSeed'),'new seed after the countdown');assert.equal(run('zoneData.finch.mined.length'),0);assert.ok(run('zoneData.finch.seed<1e6'),'seed fits the save codec');
-// Scheduled reset: every ZONE_RESET_SECONDS (3 h) a zone rebuilds with a new seed, mined or not.
-assert.equal(era.ZONE_RESET_SECONDS,3*60*60);
-run('initialize();zone="finch2";setupZone(true);botsPaused=true;tickDungeon(1/60)');assert.ok(Math.abs(run('zoneData.finch2.resetIn')-era.ZONE_RESET_SECONDS)<1,'countdown starts at 3 hours');
-run('const seed3=zoneData.finch2.seed||0;tickDungeon(era3=ZONE_RESET_SECONDS-5)');assert.equal(run('zoneData.finch2.seed||0'),run('seed3'),'no reset before 3 hours');
-run('tickDungeon(6)');assert.notEqual(run('zoneData.finch2.seed||0'),run('seed3'),'reset after 3 hours');run('tickDungeon(1/60)');assert.ok(run('zoneData.finch2.resetIn')>era.ZONE_RESET_SECONDS-1,'next 3-hour cycle starts');
-console.log('PASS: 80% clear threshold, visible 10-minute countdown, fresh seed on regeneration, scheduled 3-hour reset.');
+// No timed reset: ℵ25 "Zones will now only regenerate when…".
+assert.equal(era.ZONE_RESET_SECONDS,0);
+run('initialize();zone="finch2";setupZone(true);botsPaused=true;const seed3=zoneData.finch2.seed||0;tickDungeon(4*3600);tickDungeon(1/60)');assert.equal(run('zoneData.finch2.seed||0'),run('seed3'),'no scheduled reset');assert.equal(run('zoneData.finch2.resetIn'),undefined);
+console.log('PASS: regeneration at 90% cleared or +5% open tiles (ℵ25/ℵ25+), visible 10-minute countdown, fresh seed, no timed reset.');
 
 // --- Flux, recipes and the stationary pusher (ℵ30) -------------------------------------------------------
 assert.ok(run('TYPES.includes("flux")&&TYPES.includes("pusher_block")'));assert.equal(run('stackLimit("flux")'),16);assert.equal(run('stackLimit("pusher_block")'),1);
@@ -103,7 +104,7 @@ console.log('PASS: flux crystals, flux recipes (consume/cancel/refund), stationa
  // v21 saves stored shields as a percentage.
  const v21=JSON.parse(JSON.stringify(run('initialize();state()')));v21.schema=21;v21.shipHP=40;run(`initialize(${JSON.stringify(v21)})`);assert.equal(run('shipHP'),S.base*.4,'percentage saves migrate');
  // Damage numbers: standard 100, punch 50; tiles take a fraction once shields are down.
- assert.equal(era.AMMO.ammo.damage,50,'standard: half a round, twice as often — same damage per second as punch/yank');assert.equal(era.AMMO.ammo.mine,100,'standard mines as before');assert.equal(era.AMMO.punch.damage,100);assert.equal(era.AMMO_RELOAD.ammo,1);for(const t of ['scatter','flak','sniper','punch','yank','breaker','trash'])assert.equal(era.AMMO_RELOAD[t],2,'ℵ10: '+t+' waits twice as long');
+ assert.equal(era.AMMO.ammo.damage,100,'standard: 100 a round (breaker is twice standard, ℵ14)');assert.equal(era.AMMO.punch.damage,100);assert.equal(era.AMMO_RELOAD.ammo,1);for(const t of ['scatter','flak','sniper','punch','yank','breaker','trash'])assert.equal(era.AMMO_RELOAD[t],2,'ℵ10: '+t+' waits twice as long');
  run('initialize();shipHP=0;addBlock(0,1);damageShip(100,V(0,1))');assert.equal(run('blocks.get("0,1").hp'),100-100*era.TILE_DAMAGE_FACTOR);
  // Easier bots: slower, tighter, smaller volleys.
  const red=era.BOT_TYPES.red;assert.ok(red.interval>=6&&red.shots<=3&&red.spread<.075&&red.damage<era.AMMO.ammo.damage,'red bots are gentler than v22');

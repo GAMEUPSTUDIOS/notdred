@@ -8,7 +8,7 @@
 const assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 let chromium,devices;try{({chromium,devices}=require('playwright'));}catch{console.log('SKIP: touch test (Playwright is not installed here).');process.exit(0);}
 const root=path.resolve(__dirname,'..'),PORT=36000+Math.floor(Math.random()*900),dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-v75-')),TOKEN='v75-token-123456';
-const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,DATA_DIR:dataDir,DEV_TOKEN:TOKEN}});let log='';srv.stdout.on('data',d=>log+=d);srv.stderr.on('data',d=>log+=d);
+const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,NEW_SHIP_ZONE:'freeport',DATA_DIR:dataDir,DEV_TOKEN:TOKEN}});let log='';srv.stdout.on('data',d=>log+=d);srv.stderr.on('data',d=>log+=d);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function join(p,name,touch){p.on('dialog',d=>d.accept(name));await p.goto(`http://127.0.0.1:${PORT}/`);await p.waitForTimeout(800);await p.evaluate(()=>{const m=document.getElementById('modechooser');if(m)m.style.display='none';});
  await p.fill('#serverurl',`ws://127.0.0.1:${PORT}/play`);await p.fill('input[placeholder^="Host token"]',TOKEN);

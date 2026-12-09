@@ -1,5 +1,5 @@
 'use strict';
-// v31: multiplayer only. Ships that stay critical, or sit empty, for RETURN_SECONDS go back to the Freeport tied to
+// v31: multiplayer only. Ships that sit empty until their derelict timer runs out go back to the Freeport tied to
 // their zone; the main menu lists every ship on the server (other players' too).
 const assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{WebSocket}=require('ws');
 const root=path.resolve(__dirname,'..');process.chdir(root);
@@ -16,19 +16,18 @@ const {createRoom}=require('../server/room.cjs'),{ZoneBus}=require('../server/zo
  assert.equal(era.HOME_FREEPORT.finch2,'freeport2');assert.equal(era.HOME_FREEPORT.sparrow,'freeport3');assert.equal(era.HOME_FREEPORT.finch,'freeport');
  console.log('PASS: multiplayer only — the menu takes a server address and token, no local saves or local simulation, every zone maps to a home Freeport.');}
 
-// ---- Critical ships are towed home after a minute -----------------------------------------------------------
+// ---- Critical ships have no timer (ℵ26: "Critical ships no longer have a destruction timer") ----------------------
 {const bus=new ZoneBus();const r={id:'A',name:'Alpha'};r.game=createRoom(null,bus.hooksFor(r));r.game.join('A-crew','Cap',true,'captain');const run=c=>r.game.run(c);
  const step=n=>{for(let i=0;i<n;i++){r.game.tick(1/60);bus.step([r],1/60);}};
  r.game.command('A-crew',{action:'dev',op:'finch2'});step(3);assert.equal(run('zone'),'finch2');
- run('shipHP=0');step(60);assert.ok(run('criticalFor')>.9,'the critical timer runs');assert.ok(r.game.snapshot('A-crew').criticalFor>.9,'and is sent to the crew');
- run('shipHP=50');step(2);assert.ok(run('criticalFor')>.9,'shields coming back do not stop it');
- run('shipHP=0;criticalFor='+(era.RETURN_SECONDS-.1));step(20);assert.equal(run('zone'),'freeport2','towed to the Freeport tied to Finch II');assert.equal(run('criticalFor'),0);
- step(3);assert.ok(bus.sims.get('freeport2')?.api.fleet.has('A'),'and it is in that Freeport’s shared world');
- console.log('PASS: critical ships — a '+era.RETURN_SECONDS+' s timer while critical (started by going critical), then towed to the zone’s Freeport (Finch II → Freeport II).');}
+ run('shipHP=0');step(120);assert.equal(run('criticalFor'),0,'no critical timer');assert.equal(run('zone'),'finch2','a critical ship stays where it is');
+ // Derelict timer (ℵ16): 30 s in safe zones, 5 minutes elsewhere.
+ assert.deepEqual(era.DERELICT_SECONDS,{safe:30,other:300});assert.equal(era.derelictSeconds('freeport2'),30);assert.equal(era.derelictSeconds('sparrow'),300);
+ console.log('PASS: critical ships are never towed away (ℵ26); derelict timer 30 s in safe zones, 5 minutes elsewhere (ℵ16).');}
 
 // ---- Real server: empty ships go home, other players' ships are listed ---------------------------------------
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),PORT=23000+Math.floor(Math.random()*900),DEV='v31-dev',dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-v31-'));
-const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,DATA_DIR:dataDir,DEV_TOKEN:DEV,SAVE_INTERVAL_MS:'400',SHIP_RETURN_MS:'1500'}});const log=[];srv.stderr.on('data',d=>log.push(String(d)));
+const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,NEW_SHIP_ZONE:'freeport',DATA_DIR:dataDir,DEV_TOKEN:DEV,SAVE_INTERVAL_MS:'400',SHIP_RETURN_MS:'1500'}});const log=[];srv.stderr.on('data',d=>log.push(String(d)));
 function client(name,admin){return new Promise(res=>{const ws=new WebSocket(`ws://127.0.0.1:${PORT}/play`,{headers:{origin:`http://127.0.0.1:${PORT}`}});const c={ws,seq:0,snaps:[],errors:[],rooms:null};
  ws.on('message',raw=>{const m=JSON.parse(raw);if(m.type==='hello')ws.send(JSON.stringify({type:'hello',protocol:1,name,devToken:admin?DEV:undefined}));if(m.type==='welcome'){c.rooms=m.rooms;res(c);}if(m.type==='rooms')c.rooms=m.rooms;if(m.type==='joined')c.room=m.room;if(m.type==='error')c.errors.push(m.message);if(m.type==='snapshot')c.snaps.push(m.state);});
  c.send=o=>ws.send(JSON.stringify(o));c.act=(action,x={})=>c.send({type:'action',action,seq:++c.seq,aim:{x:0,y:0},...x});});}

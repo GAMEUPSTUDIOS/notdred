@@ -14,21 +14,23 @@ const step=n=>{for(let i=0;i<n;i++){for(const r of rooms)r.game.tick(1/60);bus.s
 assert.equal(era.BOT_TYPES.green.thrust,16,'green scouts are faster');assert.equal(era.AMMO.punch.impulse,2);assert.equal(era.AMMO.yank.impulse,-2);
 assert.ok(era.itemMaxHp('fab_starter')>era.itemMaxHp('block')&&era.itemMaxHp('ladder')<era.itemMaxHp('block')&&era.itemMaxHp('turret_auto')===150);
 
-// ---- Real rounds at a critical ship from every side: tiles, turrets and thrusters (starter ones too) are hit.
+// ---- Real rounds at a critical ship from every side: tiles are hit; starter items never take damage (ℵ26).
 const A=mk('A'),B=mk('B');step(5);for(const r of [A,B])r.run("snapshotZone();zone='sparrow';setupZone(true);shipNoclip=true");step(5);
 A.run('fly(0,-300)');B.run('fly(0,0)');step(5);const sim=bus.sims.get('sparrow');
 const fire=(sx,sy,vx,vy)=>{B.run('shipHP=0');sim.run(`zsFire('A',[{type:'ammo',p:{x:${sx},y:${sy}},v:{x:${vx},y:${vy}},life:3,maxLife:3,bounces:0}])`);step(40);};
 for(let y=-6;y<=6;y++)fire(-60,y,90,0);for(let y=-6;y<=6;y++)fire(60,y,-90,0);for(let x=-8;x<=8;x++){fire(x,-40,0,90);fire(x,40,0,-90);}
 const hurt=JSON.parse(B.run('JSON.stringify({m:mounts.map(m=>[mountItem(m),m.side,m.hp??100]),t:[...blocks.values(),...terrain.values()].filter(t=>(t.hp??100)<100).map(t=>t.type||"block")})'));
-assert.ok(hurt.m.filter(([,,hp])=>hp<100).length>=4,'every turret and thruster on the starter ship took hits: '+JSON.stringify(hurt.m));
-for(const kind of ['starter','starter_rc'])assert.ok(hurt.m.some(([k,,hp])=>k===kind&&hp<100),kind+' (a starter item) takes damage');
-for(const type of ['block','walkway','fabricator','starter_hatch'])assert.ok(hurt.t.includes(type),type+' takes damage');
+assert.equal(hurt.m.filter(([,,hp])=>hp<100).length,0,'the starter thrusters and RCs took no damage: '+JSON.stringify(hurt.m));
+assert.ok(hurt.t.includes('block'),'blocks take the rounds');for(const type of ['fabricator','starter_hatch'])assert.ok(!hurt.t.includes(type),type+' (a starter item) takes no damage');
+// ℵ26: a wall block always stops a round; most other objects are hit 33% of the time, else the round flies past.
+{const r=JSON.parse(B.run(`(()=>{const w=terrainOfType('walkway')[0],mr=Math.random,out=[];for(const v of [.32,.34]){Math.random=()=>v;out.push(critStrikes(w));}Math.random=()=>.99;out.push(critStrikes([...blocks.values()][0]));Math.random=mr;return JSON.stringify(out);})()`));
+ assert.deepEqual(r,[true,false,true],'objects 33%, blocks always');}
 // Own health per piece: one standard round takes 12 HP off anything; that is 12% of a block, 20% of a walkway.
 B.run('heal();shipHP=0');const per=JSON.parse(B.run(`(()=>{const b=[...blocks.values()][0],w=terrainOfType('walkway')[0];hitShipTile(b,'tile',50);hitShipTile(w,'tile',50);return JSON.stringify([b.hp,w.hp]);})()`));
 assert.deepEqual(per.map(v=>+v.toFixed(3)),[88,80],'a block and a walkway each lose their own share');
 // A turret breaks once its health runs out, dropping itself as loot.
-const before=B.run('mounts.length');B.run("const m=mounts.find(m=>m.starterRC);for(let k=0;k<20&&mounts.includes(m);k++)hitShipTile(m,'mount',100);");step(5);
-assert.equal(B.run('mounts.length'),before-1,'the RC turret broke off');assert.ok(sim.run("worldLoot.some(i=>i.type==='starter_rc')"),'and dropped into the zone');
+const before=B.run('mounts.length');B.run("const m=mounts.find(m=>m.starterRC);m.starterRC=false;CRITICAL.deleteChance=0;for(let k=0;k<20&&mounts.includes(m);k++)hitShipTile(m,'mount',100);CRITICAL.deleteChance=.1;");step(5);
+assert.equal(B.run('mounts.length'),before-1,'an (ordinary) RC turret broke off');assert.ok(sim.run("worldLoot.some(i=>i.type==='turret')"),'and dropped into the zone');
 
 // ---- A big ship's hatch draws in loot lying on the floor right beside its hull (not only near its middle).
 const C=mk('C');step(5);C.run("snapshotZone();zone='finch';setupZone(true)");step(5);C.run('bounds={l:-20,r:20,t:-14,b:6};rebuildShell();rebuildMounts();updateShipMass();');step(10);

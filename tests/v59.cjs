@@ -17,6 +17,6 @@ const steps=new Set(seen);assert.ok(steps.size>=3,'they go off one after another
 assert.ok(seen.indexOf(3)<=Math.ceil(.25*60)+1,'the whole wave is over within a quarter second');
 // Burst turrets through a controller: their bursts start staggered too.
 g.run(`{bindCrew("c");const cc=mounts.find(m=>m.type==="turret_controller"),q=mountPoint(cc);player.setTransform(V(q.x,q.y+1),0);manning=ctrlKey(mounts.find(m=>m.type==="turret_controller"));const p=ship.getPosition();mouse={x:p.x,y:p.y-40};controllerFire();storeCrew();}`);
-const starts=JSON.parse(g.run('JSON.stringify(mounts.filter(m=>m.kind==="burst").map(m=>m.burstTimer))')).sort((a,b)=>a-b);
-assert.ok(starts[0]===0&&starts[1]>0&&starts[2]>starts[1],'burst turrets start one after another ('+starts.join(',')+')');
+const starts=JSON.parse(g.run('JSON.stringify(mounts.filter(m=>m.kind==="burst").map(m=>m.burstTimer))')).filter(x=>x!=null).sort((a,b)=>a-b);
+assert.equal(starts.length,2,'one controller works two turrets (ℵ21)');assert.ok(starts[0]===0&&starts[1]>0,'burst turrets start one after another ('+starts.join(',')+')');
 console.log('PASS: turrets fire in a fast wave (RC volleys and turret-controller bursts).');

@@ -4,7 +4,7 @@
 const assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http'),acorn=require('acorn');
 const root=path.resolve(__dirname,'..');process.chdir(root);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),PORT=32000+Math.floor(Math.random()*900),dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-v57-'));
-const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,DATA_DIR:dataDir}});
+const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,NEW_SHIP_ZONE:'freeport',DATA_DIR:dataDir}});
 const get=p=>new Promise((res,rej)=>http.get(`http://127.0.0.1:${PORT}${p}`,r=>{const b=[];r.on('data',d=>b.push(d));r.on('end',()=>res({status:r.statusCode,body:Buffer.concat(b),at:Date.now()}));}).on('error',rej));
 const api=async p=>eval((await get(p)).body.toString());
 const until=async(f,ms=5000,label='condition')=>{const t=Date.now();while(!(await f())){if(Date.now()-t>ms)throw Error('Timed out: '+label);await sleep(50);}};

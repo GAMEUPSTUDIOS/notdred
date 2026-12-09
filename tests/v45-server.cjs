@@ -6,7 +6,7 @@ const era=require('../dist/modules/era.js');
 const root=path.resolve(__dirname,'..');process.chdir(root);
 const fill=(st,prev)=>{if(st.blocks==null)st.blocks=prev?.blocks||[];for(const f of ['terrain','mounts'])if(st[f]==null){st[f]=(prev?.[f]||[]).slice();for(const [i,t] of st[f+'Delta']||[])st[f][i]=t;}return st;};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),PORT=29000+Math.floor(Math.random()*900),dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-v45-'));
-const env={...process.env,DATA_DIR:dataDir};delete env.DEV_TOKEN;
+const env={...process.env,NEW_SHIP_ZONE:'freeport',DATA_DIR:dataDir};delete env.DEV_TOKEN;
 const start=()=>{const p=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env});p.out='';p.stdout.on('data',d=>p.out+=d);p.stderr.on('data',d=>log.push(String(d)));return p;};const log=[];let srv=start();
 const until=async(f,ms=4000,label='condition')=>{const t=Date.now();while(!(await f())){if(Date.now()-t>ms)throw Error('Timed out: '+label);await sleep(40);}};
 function client(name,devToken){return new Promise(res=>{const ws=new WebSocket(`ws://127.0.0.1:${PORT}/play`,{headers:{origin:`http://127.0.0.1:${PORT}`}});const c={name,ws,chat:[],errors:[],snap:null,seq:0};

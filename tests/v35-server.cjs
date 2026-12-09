@@ -4,7 +4,7 @@
 const assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{WebSocket}=require('ws');
 const root=path.resolve(__dirname,'..');process.chdir(root);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),PORT=25000+Math.floor(Math.random()*900),DEV='v35-dev',dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-v35-'));
-const start=()=>spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,DATA_DIR:dataDir,DEV_TOKEN:DEV,SAVE_INTERVAL_MS:'300'}});
+const start=()=>spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,NEW_SHIP_ZONE:'freeport',DATA_DIR:dataDir,DEV_TOKEN:DEV,SAVE_INTERVAL_MS:'300'}});
 let srv=start();const log=[];srv.stderr.on('data',d=>log.push(String(d)));
 function client(name,admin,token){return new Promise(res=>{const ws=new WebSocket(`ws://127.0.0.1:${PORT}/play`,{headers:{origin:`http://127.0.0.1:${PORT}`}});const c={ws,seq:0,snaps:[],errors:[],crew:null};
  ws.on('message',raw=>{const m=JSON.parse(raw);if(m.type==='hello')ws.send(JSON.stringify({type:'hello',protocol:1,name,token,devToken:admin?DEV:undefined}));if(m.type==='welcome'){c.token=m.token;res(c);}if(m.type==='joined')c.room=m.room;if(m.type==='crew')c.crew=m;if(m.type==='error')c.errors.push(m.message);if(m.type==='snapshot')c.snaps.push(m.state);});

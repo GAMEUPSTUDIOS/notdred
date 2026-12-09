@@ -21,14 +21,16 @@ function startMission(id){if(!ZONES[id]?.mission)id=MISSIONS.rotation[missionSta
 function endMission(){const id=missionState.active;if(!id)return;missionState.active=null;missionState.endsIn=0;if(zone===id)missionSendHome();else toastAll(zoneDef(id).name+' mission closed.');save(true);}
 // Called when the mission this ship is in closes (locally, or from the zone bus).
 function missionSendHome(){const was=zoneDef().name;snapshotZone();zone=START_ZONE;setupZone(true,'entry');updateShipMass();save(true);toastAll('The '+was+' mission closed. Your ship was returned to '+zoneDef().name+'.');}
-// Sent home: an empty ship after RETURN_SECONDS (the server calls this), or a ship that stays critical that long.
+// Sent home: an empty ship once its derelict timer runs out (the server calls this).
 let criticalFor=0;
 function homeFreeport(id=zone){return HOME_FREEPORT[id]||START_ZONE;}
 function returnToFreeport(reason){criticalFor=0;const home=homeFreeport();if(zone===home||zoneDef().kind==='safe')return false;const was=zoneDef().name;snapshotZone();zone=home;/* a random free spot in the home Freeport, never docked */setupZone(true,'random');updateShipMass();save(true);
  toastAll(reason==='critical'?'Your ship stayed critical for '+RETURN_SECONDS+' seconds and was towed back to '+zoneDef().name+'.':'Your ship was returned from '+was+' to '+zoneDef().name+'.');return true;}
 // The clock starts the moment the ship goes critical and keeps running (shields coming back do not stop it); only
 // leaving the combat zone (a portal) clears it.
-function tickReturn(dt){if(!isCombatZone()){criticalFor=0;return;}if(shipHP<=0||criticalFor>0){criticalFor+=dt;if(criticalFor>=RETURN_SECONDS)returnToFreeport('critical');}}
+// ℵ26: "Critical ships no longer have a destruction timer" — a critical ship is never towed away; it stays where it is
+// (bullets go through it) until its shields recover.
+function tickReturn(dt){criticalFor=0;}
 function tickMissions(dt){renameIn=Math.max(0,renameIn-dt);tickReturn(dt);
  if(typeof authoritativeMission==='function'){const m=authoritativeMission();if(m&&ZONES[zone]?.mission&&m.active!==zone)missionSendHome();refreshTreasure();return;}
  const m=missionState;m.nextIn-=dt;if(m.active){m.elapsed+=dt;m.endsIn-=dt;const d=zoneDef(m.active);if(d.clearToEnd&&zone===m.active){const g=zoneGrid();m.cleared=(zoneData[zone].mined||[]).length/(g.mineable||1);if(m.cleared>=d.clearToEnd)m.endsIn=0;}if(m.endsIn<=0){endMission();m.nextIn=Math.max(m.nextIn,MISSIONS.intervalSeconds-MISSIONS.durationSeconds);}}

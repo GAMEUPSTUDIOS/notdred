@@ -15,7 +15,7 @@ const clear='initialize();for(const b of blocks.values())interior.destroyFixture
 {const A=era.AMMO;
  assert.deepEqual(Object.keys(A).sort(),['ammo','breaker','flak','punch','scatter','slug','sniper','trash','yank'].sort(),'every ℵ30 ammo type, plus slug');
  for(const t of Object.keys(A)){assert.ok(era.FABRICATORS.munitions.recipes.includes(t),'munitions makes '+t);assert.ok(run(`TYPES.includes("${t}")&&!!NAMES.${t}`));}
- assert.equal(A.sniper.damage,150,'ℵ28++ sniper 150');assert.equal(A.breaker.damage,2*A.ammo.mine,'ℵ14 breaker twice the standard round (100; standard now does half per round, twice as often)');
+ assert.equal(A.sniper.damage,150,'ℵ28++ sniper 150');assert.equal(A.breaker.damage,2*A.ammo.damage,'ℵ14 breaker "twice standard"');assert.equal(A.ammo.damage,100);for(const t of ['punch','yank','trash'])assert.equal(A[t].damage,A.ammo.damage,t+': the same damage as standard (ℵ7, ℵ10)');
  // Trash is free and crafts one; breaker crafts one; the rest craft four.
  run('initialize();activeFab=[...terrain.values()].find(t=>t.type==="fabricator");activeFab.kind="munitions";activeFab.materials={};activeFab.queue=[];craft("trash");for(let n=0;n<120;n++)tickFabricators(1/60)');
  assert.equal(run('items.filter(i=>i.type==="trash").reduce((n,i)=>n+i.count,0)'),1,'trash needs no materials');
@@ -33,7 +33,7 @@ const clear='initialize();for(const b of blocks.values())interior.destroyFixture
  // Sniper ricochets off rock instead of stopping.
  run(zoneSetup+firstRock+'shots.push({type:"sniper",p:V(r.x-3.5,r.y),v:V(140,0),life:2,maxLife:2,bounces:2});for(let k=0;k<4;k++)tickShots(1/60)');assert.ok(run('shots.length===1&&shots[0].v.x<0&&shots[0].bounces===1'),'sniper bounced');
  // Trash decays: a late hit deals far less than a fresh one.
- assert.equal(run('shotDamage({type:"trash",life:.1,maxLife:1.2})'),2*run('shotDamage({type:"ammo",life:2,maxLife:2})'),'ℵ10: trash hits as hard as a standard round of 2019 (standard now does half per round, twice as often)');run('for(const i of [...items])inside.destroyBody(i.body);items.length=0;spawnItem("trash",V(0,1),V(0,0),16);{const mr=Math.random;Math.random=()=>0;try{tickTrashDecay(1/60);}finally{Math.random=mr;}}');assert.ok(run('(items.find(i=>i.type==="trash")?.count||0)')<16,'ℵ23: trash items decay');
+ assert.equal(run('shotDamage({type:"trash",life:.1,maxLife:1.2})'),run('shotDamage({type:"ammo",life:2,maxLife:2})'),'ℵ10: trash "now has the same damage as standard ammo"');run('for(const i of [...items])inside.destroyBody(i.body);items.length=0;spawnItem("trash",V(0,1),V(0,0),16);{const mr=Math.random;Math.random=()=>0;try{tickTrashDecay(1/60);}finally{Math.random=mr;}}');assert.ok(run('(items.find(i=>i.type==="trash")?.count||0)')<16,'ℵ23: trash items decay');
  // Yank pulls a bot toward the shooter; punch pushes it away.
  for(const [type,sign] of [['yank',-1],['punch',1]]){run(zoneSetup+`const b=findBot("red",0);b.body.setTransform(V(30,0),0);b.body.setLinearVelocity(V(0,0));shots.push({type:"${type}",p:V(25,0),v:V(90,0),life:2,maxLife:2});for(let k=0;k<6;k++)tickShots(1/60)`);assert.ok(run('findBot("red",0).body.getLinearVelocity().x')*sign>0,type+' impulse direction');}
  // Saves keep every ammo type in a turret.
@@ -65,12 +65,12 @@ const clear='initialize();for(const b of blocks.values())interior.destroyFixture
  for(let n=0;n<60;n++)run('const y=[...Array(bounds.b-bounds.t-1)].map((_,i)=>bounds.t+1+i).find(y=>!mounts.some(m=>P.Vec2.distance(mountPoint(m),V(bounds.r,y))<1.2))??0;damageShip(500,V(bounds.r,y))');
  assert.equal(run('brokenHull.size'),0,'hull tiles never break');const b1=run('({...bounds})');
  assert.ok(b1.r-b1.l+1>=8&&b1.b-b1.t+1>=8,'never below 8×8');assert.ok(b1.l>b0.l||b1.r<b0.r,'hits on the hull shrink the ship');
- // Starter items take damage and break like everything else now (v72; ℵ26 made them immune), dropping as loot.
+ // ℵ26: "Starter items will never be destroyed or ejected by bullet damage." 
  run('initialize();shipHP=0;CRITICAL.shrinkChance=0');const starters=run('mounts.filter(m=>isStarterTile(m)).length+[...terrain.values()].filter(isStarterTile).length');assert.ok(starters>0);
  for(const m of run('mounts.map(m=>({...mountPoint(m)}))'))for(let n=0;n<20;n++)run(`damageShip(1000,V(${m.x},${m.y}))`);
  for(const t of run('[...terrain.values()].filter(isStarterTile).map(t=>({x:t.x,y:t.y}))'))for(let n=0;n<20;n++)run(`damageShip(1000,V(${t.x},${t.y}))`);
- assert.equal(run('mounts.filter(m=>isStarterTile(m)).length+[...terrain.values()].filter(isStarterTile).length'),0,'starter thrusters, RCs, hatch and fabricator break');
- assert.ok(run('worldLoot.filter(i=>STARTER_ITEMS.includes(i.type)).length')>0,'and drop as loot');
+ assert.equal(run('mounts.filter(m=>isStarterTile(m)).length+[...terrain.values()].filter(isStarterTile).length'),starters,'starter thrusters, RCs, hatch and fabricator never break');
+ assert.equal(run('worldLoot.filter(i=>STARTER_ITEMS.includes(i.type)).length'),0,'and are never ejected');
  // Ordinary tiles still break; loose cargo by the hit is blown out (as loot), further away it is kicked.
  run(clear+'shipHP=0;addBlock(2,1);for(let n=0;n<10;n++)damageShip(1000,V(2,1))');assert.equal(run('blocks.has(key(2,1))'),false);
  run(clear+'shipHP=0;CRITICAL.shrinkChance=0;globalThis.near=spawnItem("iron",V(0,1),V(0,0),16);globalThis.far=spawnItem("flux",V(2.2,1),V(0,0),4);damageShip(100,V(0,1))');

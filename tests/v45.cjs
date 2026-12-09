@@ -14,7 +14,7 @@ run('for(const i of [...items])inside.destroyBody(i.body);items.length=0;spawnIt
 assert.equal(run('JSON.stringify(items.map(i=>i.type+i.count).sort())'),JSON.stringify(['ammo8','block6']),'stacks merged on contact');
 
 // ---- Ammo (changelog ℵ7/ℵ10/ℵ26): standard reloads fastest; punch/yank/trash hit like standard; scatter and flak 5 pellets.
-assert.equal(era.AMMO.punch.damage,era.AMMO.ammo.mine);assert.equal(era.AMMO.trash.damage,era.AMMO.ammo.mine);assert.equal(era.AMMO.scatter.pellets,5);assert.equal(era.AMMO.flak.burst.count,5);
+assert.equal(era.AMMO.punch.damage,era.AMMO.ammo.damage);assert.equal(era.AMMO.trash.damage,era.AMMO.ammo.damage);assert.equal(era.AMMO.scatter.pellets,5);assert.equal(era.AMMO.flak.burst.count,5);
 assert.ok(Object.entries(era.AMMO_RELOAD).every(([t,k])=>k===(t==='ammo'?1:2)),'reload: standard 1×, all others 2×');
 const hitsToBreak=t=>Math.ceil(era.WORLD_TILE_HP.rock/((era.AMMO[t].mine||era.AMMO[t].damage)*era.WORLD_DAMAGE_SCALE));assert.equal(hitsToBreak('ammo'),5);assert.equal(hitsToBreak('sniper'),3);
 
@@ -30,15 +30,15 @@ const rc=spot('recycler');assert.ok(rc,'room for a recycler');
 run(`player.setTransform(V(${rc.x-1},${rc.y+2}),0);`);assert.equal(run(`machineSpace("recycler",V(${rc.x+1},${rc.y+1.5}))`),true);assert.equal(run(`machineSpace("recycler",V(bounds.l,${rc.y+1.5}))`),false);
 run(`spawnMachine("recycler",V(${rc.x+1},${rc.y+1.5}))`);
 assert.equal(run(`terrainAt({x:${rc.x+2},y:${rc.y+3}})?.type`),'recycler','3×4 footprint');assert.ok(run(`!!terrainAt({x:${rc.x},y:${rc.y}}).body`),'a physics object');assert.equal(run(`terrainAt({x:${rc.x+3},y:${rc.y+3}})?.type`)??null,null);
-// Thrown in: ignored. Clicked in with the stack in hand: worked on for RECYCLE_SECONDS, then half of 16 standard ammo's
-// cost (4 per 1 iron + 1 explosive) drops out: 2 iron + 2 explosives. A handheld pusher → a stationary one (ℵ30).
+// Thrown in: ignored. Clicked in with the stack in hand: worked on for RECYCLE_SECONDS, then 80% of 16 standard ammo's
+// cost (4 per 1 iron + 1 explosive; ℵ25) drops out: 3 iron + 3 explosives. A handheld pusher gives back flux (ℵ30).
 run(`for(const i of [...items])inside.destroyBody(i.body);items.length=0;spawnItem("ammo",V(${rc.x+1},${rc.y}),V(0,0),16);`);step(240);
 assert.equal(run('items.filter(i=>i.type==="ammo").reduce((a,i)=>a+i.count,0)'),16,'thrown-in ammo is not recycled');
 run(`for(const i of [...items])inside.destroyBody(i.body);items.length=0;giveItem("ammo",16);selectSlot(slots.indexOf("ammo"));recycleCarried(terrainAt({x:${rc.x},y:${rc.y}}));`);
 assert.equal(run('inventory.ammo'),0,'loaded from the hand');step(60);assert.equal(run('items.length'),0,'still working');step(2*60+20);
-assert.equal(run('JSON.stringify(items.map(i=>i.type+i.count).sort())'),JSON.stringify(['explosives2','iron2']),'half of 16 ammo\'s cost, dropped when done');
+assert.equal(run('JSON.stringify(items.map(i=>i.type+i.count).sort())'),JSON.stringify(['explosives3','iron3']),'80% of 16 ammo\'s cost (ℵ25), dropped when done');
 run(`for(const i of [...items])inside.destroyBody(i.body);items.length=0;giveItem("pusher",1);selectSlot(slots.indexOf("pusher"));recycleCarried(terrainAt({x:${rc.x},y:${rc.y}}));`);step(4*60);
-assert.ok(run('items.some(i=>i.type==="pusher_block")'),'pusher → stationary pusher');
+assert.equal(run('items.filter(i=>i.type==="flux").reduce((n,i)=>n+i.count,0)'),6,'a handheld pusher gives back flux (ℵ30)');
 run(`for(const i of [...items])inside.destroyBody(i.body);items.length=0;giveItem("iron",16);selectSlot(slots.indexOf("iron"));recycleCarried(terrainAt({x:${rc.x},y:${rc.y}}));`);assert.equal(run('inventory.iron'),16,'raw resources are refused');
 // Fabricators: nothing thrown in is taken, and only ingredients go in by hand.
 run(`for(const i of [...items])inside.destroyBody(i.body);items.length=0;`);const fab=run('(()=>{const f=[...terrain.values()].find(t=>t.type==="fabricator");return {x:f.x,y:f.y,iron:f.materials.iron||0};})()');
@@ -63,8 +63,8 @@ assert.equal(run('commsCheck("A-c")'),true);run('bindCrew("A-c");player.setTrans
 assert.equal(run('zoneDef().kind'),'safe');const an=spot('anchor');run(`addTerrain("anchor",${an.x},${an.y},0)`);assert.equal(run('anchored()'),true);
 run('bindCrew("A-c");piloting=true;const q=nearestPortal();ship.setTransform(V(q.x,q.y),0);storeCrew();');A.game.command('A-c',{action:'portal'});assert.equal(run('zone'),'freeport','anchored ship stays');
 
-// ---- Drops: green bots carry a handheld pusher; Canary iron gives 64.
-assert.ok(era.BOT_DROPS.green.some(([t])=>t==='pusher'));
+// ---- Drops: green bots carry flux, not a handheld pusher (ℵ30); Canary iron gives 64.
+assert.ok(era.BOT_DROPS.green.some(([t])=>t==='flux')&&!era.BOT_DROPS.green.some(([t])=>t==='pusher'));
 const Z=mk('Z');step(5);const zs=bus.sims.get('freeport');zs.run('const zd0=zoneDef;zoneDef=()=>({...zd0(),tiles:"canary"});worldLoot.length=0;rocks.set("t1",{id:"t1",x:0,y:0,kind:"iron",hp:1,maxhp:1000,chunk:"c"});rockChunks.set("c",{cells:new Set(["t1"]),body:null,dirty:false});mineRock("t1");zoneDef=zd0;');
 assert.equal(zs.run('worldLoot.filter(i=>i.type==="iron").reduce((a,i)=>a+i.count,0)'),64,'Canary iron tile → 64 iron');
 
@@ -100,5 +100,5 @@ assert.ok(bus.others(F,new Map()).find(o=>o.id==='E')?.live,'nearby ship gets th
 
 // ---- Tiles from texture atlases are cut out once (Safari bled neighbouring atlas cells into tile edges).
 const game=fs.readFileSync('dist/game.js','utf8');assert.ok(/function atlasDraw/.test(game)&&!/ctx\.drawImage\(im,corner\?80/.test(game)&&!/ctx\.drawImage\(atlas,/.test(game));
-console.log('PASS: stacks merge on contact; 2019 ammo balance; recycler (3×4, half back, pusher→stationary pusher), spawn points by rank, comms range, Freeport anchor, green bots drop pushers, Canary iron 64, Freeport edge docks, ships never spawn inside each other, live state of nearby ships, atlas tiles cut once.');
+console.log('PASS: stacks merge on contact; 2019 ammo balance; recycler (3×4, 80% back, pusher→flux), spawn points by rank, comms range, Freeport anchor, green bots drop flux, Canary iron 64, Freeport edge docks, ships never spawn inside each other, live state of nearby ships, atlas tiles cut once.');
 process.exit(0);

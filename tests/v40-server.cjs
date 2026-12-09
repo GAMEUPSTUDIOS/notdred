@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http'),{WebSocket}=require('ws');
 const root=path.resolve(__dirname,'..');process.chdir(root);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),PORT=27000+Math.floor(Math.random()*900),dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-v40-'));
-const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,DATA_DIR:dataDir}});const log=[];srv.stderr.on('data',d=>log.push(String(d)));
+const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,NEW_SHIP_ZONE:'freeport',DATA_DIR:dataDir}});const log=[];srv.stderr.on('data',d=>log.push(String(d)));
 const get=(p)=>new Promise((res,rej)=>http.get(`http://127.0.0.1:${PORT}${p}`,r=>{const b=[];r.on('data',d=>b.push(d));r.on('end',()=>res({status:r.statusCode,type:r.headers['content-type'],body:Buffer.concat(b)}));}).on('error',rej));
 const api=async p=>{const r=await get(p);return eval(r.body.toString());};// responses are object literals for IE6's eval
 const until=async(f,ms=4000,label='condition')=>{const t=Date.now();while(!(await f())){if(Date.now()-t>ms)throw Error('Timed out: '+label);await sleep(50);}};

@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{WebSocket}=require('ws');
 const root=path.resolve(__dirname,'..');process.chdir(root);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),PORT=26000+Math.floor(Math.random()*900),DEV='v36-dev',dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-v36-'));
-const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,DATA_DIR:dataDir,DEV_TOKEN:DEV,SAVE_INTERVAL_MS:'300'}});const log=[];srv.stderr.on('data',d=>log.push(String(d)));
+const srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,NEW_SHIP_ZONE:'freeport',DATA_DIR:dataDir,DEV_TOKEN:DEV,SAVE_INTERVAL_MS:'300'}});const log=[];srv.stderr.on('data',d=>log.push(String(d)));
 function client(name){return new Promise(res=>{const ws=new WebSocket(`ws://127.0.0.1:${PORT}/play`,{headers:{origin:`http://127.0.0.1:${PORT}`}});const c={name,ws,seq:0,snaps:[],errors:[],crew:null,joinedRoom:null};
  ws.on('message',raw=>{const m=JSON.parse(raw);if(m.type==='hello')ws.send(JSON.stringify({type:'hello',protocol:1,name}));if(m.type==='welcome')res(c);if(m.type==='joined'){c.room=m.room;c.joinedRoom=m.room;}if(m.type==='rooms')c.joinedRoom=null;if(m.type==='crew')c.crew=m;if(m.type==='error')c.errors.push(m.message);if(m.type==='snapshot')c.snaps.push(m.state);});
  c.send=o=>ws.send(JSON.stringify(o));});}

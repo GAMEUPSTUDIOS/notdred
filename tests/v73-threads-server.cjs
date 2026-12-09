@@ -6,7 +6,7 @@
 const assert=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{WebSocket}=require('ws');
 const root=path.resolve(__dirname,'..');process.chdir(root);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),PORT=30100+Math.floor(Math.random()*800),DEV='v73-dev-token-1234',dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'fp-v73-'));
-const log=[];let srv;const start=()=>{srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,DATA_DIR:dataDir,DEV_TOKEN:DEV,WORKERS:'3',SAVE_INTERVAL_MS:'500'}});srv.stderr.on('data',d=>log.push(String(d)));};
+const log=[];let srv;const start=()=>{srv=spawn(process.execPath,['server/server.cjs','--port',String(PORT)],{cwd:root,env:{...process.env,NEW_SHIP_ZONE:'freeport',DATA_DIR:dataDir,DEV_TOKEN:DEV,WORKERS:'3',SAVE_INTERVAL_MS:'500'}});srv.stderr.on('data',d=>log.push(String(d)));};
 const stop=()=>new Promise(res=>{srv.once('exit',res);srv.kill('SIGTERM');});
 function client(name,{admin=false,token}={}){return new Promise(res=>{const ws=new WebSocket(`ws://127.0.0.1:${PORT}/play`,{headers:{origin:`http://127.0.0.1:${PORT}`}});const c={name,ws,seq:0,snaps:0,last:null,errors:[],evals:{},closed:false};
  ws.on('message',raw=>{const m=JSON.parse(raw);if(m.type==='hello')ws.send(JSON.stringify({type:'hello',protocol:1,name,token,devToken:admin?DEV:undefined}));if(m.type==='welcome'){c.token=m.token;c.uid=m.id;res(c);}if(m.type==='joined')c.room=m.room;if(m.type==='rooms')c.rooms=m.rooms;if(m.type==='snapshot'){c.snaps++;c.last=m.state;}if(m.type==='error')c.errors.push(m.message);if(m.type==='evalResult')c.evals[m.id]=m;});
@@ -39,7 +39,7 @@ const me=c=>c.last?.crew?.find(m=>m.id===c.last.self?.id);
  other.send({type:'eval',id:7,code:'shipNoclip=true;fly(cap0.x+40,cap0.y);"moved"'.replace(/cap0\.x/,cap.last.position.x).replace(/cap0\.y/,cap.last.position.y)});
  await until(()=>other.evals[7],4000,'live code answered');assert.equal(other.evals[7].result,'"moved"',JSON.stringify(other.evals[7]));
  await until(()=>other.last.others?.some(o=>o.name==='Wanderer')||false,6000,'ships on one zone see each other');
- const hz=await health();assert.ok(hz.zones?.sparrow>=2,'health counts both ships in Sparrow: '+JSON.stringify(hz.zones));
+ let hz;await until(async()=>(hz=await health()).zones?.sparrow>=2,3000,'health counts both ships in Sparrow (it is refreshed four times a second)');
  // A mission started from a ship on one thread is the server's one mission: the mission thread runs it, and every
  // ship sees it.
  cap.act('dev',{op:'mission',zone:'pits'});await until(()=>cap.last.mission?.active==='pits'&&other.last.mission?.active==='pits',4000,'mission everywhere');

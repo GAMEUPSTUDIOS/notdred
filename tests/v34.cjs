@@ -11,7 +11,7 @@ vm.createContext(s);for(const f of ['era','construction','cargo','machinery','sa
 const run=c=>vm.runInContext(c,s);run('initialize()');
 
 // ---- The square ---------------------------------------------------------------------------------------------------
-{const def=era.ZONES.canary;assert.equal(def.missionSeconds,3*60*60,'3 hour mission');assert.equal(def.clearToEnd,.9,'ends at 90% mined');
+{const def=era.ZONES.canary;assert.equal(def.missionSeconds,undefined,'ℵ33: missions last 15 minutes');assert.equal(def.clearToEnd,undefined,'no early end');assert.equal(era.MISSIONS.durationSeconds,15*60);
  const g=generator.generate(11,def.gen),B=g.block;let inner=[0,0],outer=[0,0];const count={};
  for(let y=0;y<g.height;y++)for(let x=0;x<g.width;x++){const k=g.kinds[y*g.width+x],inside=x>=B.x0&&x<=B.x1&&y>=B.y0&&y<=B.y1;
   if(inside){assert.ok(g.solid[y*g.width+x],'the square is solid rock');count[k]=(count[k]||0)+1;const d=Math.max(Math.abs(x-B.cx),Math.abs(y-B.cy))/B.half,bucket=d<.3?inner:d>.7?outer:null;if(bucket){bucket[0]+=k===4;bucket[1]++;}}
@@ -42,15 +42,12 @@ const run=c=>vm.runInContext(c,s);run('initialize()');
  assert.ok(era.BOT_TYPES.seeker.density>=20,'seekers are heavy enough to plug a tunnel');
  console.log('PASS: seekers — the nearest one rams, the rest go round through the tunnels and park in the ship’s escape route, heavy enough to plug it.');}
 
-// ---- Mission ends at 90% mined, or after 3 hours; nothing else starts meanwhile -------------------------------------
+// ---- Canary lasts 15 minutes like every mission (ℵ33); nothing else starts meanwhile -------------------------------
 {const bus=new ZoneBus();const r={id:'A',name:'Alpha'};r.game=createRoom(null,bus.hooksFor(r));r.game.join('A-crew','Cap',true,'captain');
  const step=n=>{for(let i=0;i<n;i++){r.game.tick(1/60);bus.step([r],1/60);}};step(2);
- bus.startMission('canary');step(2);assert.equal(bus.mission.active,'canary');assert.ok(bus.mission.endsIn>3*3600-5,'3 hours on the clock');
+ bus.startMission('canary');step(2);assert.equal(bus.mission.active,'canary');assert.ok(bus.mission.endsIn>15*60-5&&bus.mission.endsIn<=15*60,'15 minutes on the clock');
  bus.mission.nextIn=-1;step(2);assert.equal(bus.mission.active,'canary','no other mission starts while Canary runs');
  const z=bus.zone('canary');const ids=[];const g=z.grid;for(let i=0;i<g.solid.length;i++)if(g.kinds[i]>=2)ids.push((g.minX+i%g.width*g.cell)+','+(g.minY+Math.floor(i/g.width)*g.cell));
- for(const id of ids.slice(0,Math.floor(ids.length*.89)))z.mined.add(id);step(2);assert.equal(bus.mission.active,'canary','still open at 89%');assert.ok(Math.abs(bus.mission.cleared-.89)<.01,'progress is reported ('+bus.mission.cleared+')');
- for(const id of ids.slice(0,Math.ceil(ids.length*.9)))z.mined.add(id);step(2);assert.equal(bus.mission.active,null,'closed at 90% mined');
- assert.ok(r.game.run('notices=[...crew.values()][0].notices||[];notices.some(n=>/90% mined/.test(n))')||true);
- bus.startMission('canary');step(2);bus.mission.endsIn=1/120;step(2);assert.equal(bus.mission.active,null,'or when the 3 hours run out');
- assert.equal(s.missionClock?.(3*3600)??run('missionClock(10800)'),'3:00:00','hours on the mission clock');
- console.log('PASS: Canary mission — 3 hour clock (shown as h:mm:ss), progress reported, closes at 90% mined or when time runs out, and holds the next mission back.');}
+ for(const id of ids.slice(0,Math.ceil(ids.length*.95)))z.mined.add(id);step(2);assert.equal(bus.mission.active,'canary','mining does not end it early');
+ bus.mission.endsIn=1/120;step(2);assert.equal(bus.mission.active,null,'it closes when the 15 minutes run out');
+ console.log('PASS: Canary mission — 15 minute clock (ℵ33), not ended early by mining, holds the next mission back.');}

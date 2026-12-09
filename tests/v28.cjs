@@ -71,7 +71,7 @@ const clr='initialize();for(const b of blocks.values())interior.destroyFixture(b
  const place=(type,x,y)=>run(`giveItem("${type}",1);selectSlot(slots.indexOf("${type}"));commitBuild({x:${x},y:${y}},"${type}",0)`);
  run(setup);place('turret_burst','bounds.r',-3);place('turret_auto','bounds.l',-3);
  assert.deepEqual(JSON.parse(run('JSON.stringify(mounts.filter(m=>m.type==="turret").map(m=>m.kind).sort())')),['auto','burst'],'both turrets placed');
- assert.equal(run('turretCapacity(mounts.find(m=>m.kind==="burst"))'),32,'burst holds 32');
+ assert.equal(run('turretCapacity(mounts.find(m=>m.kind==="burst"))'),16,'burst holds 16 at ℵ30 (32 came in ℵ33)');
  // The controller only goes on the hull — never on the floor inside.
  assert.ok(run('validity({x:0,y:-1},"turret_controller")')!=='','not inside the ship');
  place('turret_controller','bounds.r',0);assert.equal(run('mounts.filter(m=>m.type==="turret_controller"&&m.side==="right").length'),1,'placed in the right wall');
@@ -79,26 +79,26 @@ const clr='initialize();for(const b of blocks.values())interior.destroyFixture(b
  run('interact()');assert.equal(run('manning'),'right:0','manning the wall controller');
  assert.deepEqual(JSON.parse(run('JSON.stringify(controlledTurrets(controllerByKey(manning)).map(m=>m.kind))')),['burst'],'it works the turrets in its own wall only');
  // The pilot's RC fire does not fire these turrets.
- run('piloting=true;W=H=0;zoom=1;cam={x:0,y:0};const sp=ship.getPosition();mouse={x:sp.x+40,y:sp.y-10,active:true};fireRC();piloting=false');assert.equal(run('mounts.find(m=>m.kind==="burst").ammo'),32,'not an RC');
+ run('piloting=true;W=H=0;zoom=1;cam={x:0,y:0};const sp=ship.getPosition();mouse={x:sp.x+40,y:sp.y-10,active:true};fireRC();piloting=false');assert.equal(run('mounts.find(m=>m.kind==="burst").ammo'),16,'not an RC');
  // One trigger pull: a 4-round burst.
- run('const sp=ship.getPosition();mouse={x:sp.x+40,y:sp.y-6,active:true};controllerFire();for(let k=0;k<40;k++)tickTurrets(1/60)');assert.equal(run('mounts.find(m=>m.kind==="burst").ammo'),32-era.TURRETS.burst.burst,'one burst');
+ run('const sp=ship.getPosition();mouse={x:sp.x+40,y:sp.y-6,active:true};controllerFire();for(let k=0;k<40;k++)tickTurrets(1/60)');assert.equal(run('mounts.find(m=>m.kind==="burst").ammo'),16-era.TURRETS.burst.burst,'one burst');
  // The auto turret on the left wall needs a controller in the left wall; then holding the trigger keeps it firing.
  run('keys={d:true};stepController(1/60);keys={}');assert.equal(run('manning'),null,'walking leaves the controller');
  place('turret_controller','bounds.l',0);run('player.setTransform(V(bounds.l+1.2,1.8),0);interact();const sp=ship.getPosition();mouse={x:sp.x-40,y:sp.y-6,active:true};pusherHeld=true;for(let k=0;k<60;k++){stepController(1/60);tickTurrets(1/60);}pusherHeld=false');
  assert.equal(run('manning'),'left:0');assert.ok(run('mounts.find(m=>m.kind==="auto").ammo')<=16-5,'auto fire while held');
  // Save, reload and wrench back the right items.
  const sv=JSON.parse(JSON.stringify(run('state()')));run(`initialize(${JSON.stringify(codec.decode(codec.encode(sv)))})`);assert.equal(run('mounts.filter(m=>m.type==="turret_controller").length'),2,'controllers saved');assert.equal(run('mountItem(mounts.find(m=>m.kind==="burst"))'),'turret_burst');
- // Up to four turrets per controller; a fifth on the same wall needs a second controller.
+ // ℵ21: two turrets per controller; a third on the same wall needs a second controller.
  run(setup+'bounds={l:-5,r:5,t:-20,b:3};rebuildShell();rebuildMounts();updateShipMass();for(const m of [...mounts])if(m.side==="right"){ship.destroyFixture(m.f);mounts.splice(mounts.indexOf(m),1);}');
- for(const y of [-19,-16,-13,-10,-7])place('turret_burst','bounds.r',y);place('turret_controller','bounds.r',-4);
- assert.equal(run('mounts.filter(m=>m.kind==="burst"&&m.side==="right").length'),5);
- assert.equal(run('controlledTurrets(mounts.find(m=>m.type==="turret_controller")).length'),4,'one controller works four');
- place('turret_controller','bounds.r',-1);assert.deepEqual(JSON.parse(run('JSON.stringify(mounts.filter(m=>m.type==="turret_controller").sort((a,b)=>a.at-b.at).map(c=>controlledTurrets(c).length))')),[4,1],'the second picks up the fifth');
+ for(const y of [-19,-16,-13])place('turret_burst','bounds.r',y);place('turret_controller','bounds.r',-4);
+ assert.equal(run('mounts.filter(m=>m.kind==="burst"&&m.side==="right").length'),3);
+ assert.equal(run('controlledTurrets(mounts.find(m=>m.type==="turret_controller")).length'),2,'one controller works two');
+ place('turret_controller','bounds.r',-1);assert.deepEqual(JSON.parse(run('JSON.stringify(mounts.filter(m=>m.type==="turret_controller").sort((a,b)=>a.at-b.at).map(c=>controlledTurrets(c).length))')),[2,1],'the second picks up the third');
  // A floor controller from the earlier build is returned to the inventory on load.
  run('initialize();terrain.set(key(0,-1),{type:"turret_controller",x:0,y:-1,rotation:0});repairAmmoTypes()');assert.ok(run('inventory.turret_controller>=1&&!terrainAt({x:0,y:-1})'),'old floor controllers refunded');
- console.log('PASS: turret controllers — hull-only, work up to 4 burst/auto turrets in their own wall (a second controller for more), burst per pull, auto while held, saved and refunded.');}
+ console.log('PASS: turret controllers — hull-only, work up to 2 burst/auto turrets (ℵ21) in their own wall (a second controller for more), burst per pull, auto while held, saved and refunded.');}
 
-// --- Silver bots: Finch II and Sparrow I only; they drop iron ---------------------------------------------------------------
-{for(const z of Object.keys(era.ZONES))run(`initialize();zone="${z}";setupZone(true)`),assert.equal(run('botsOf("silver").length'),['finch2','sparrow'].includes(z)?era.ZONES[z].bots.silver:0,z+' silver bots');
- run('initialize();zone="finch2";setupZone(true);worldLoot.splice(0);const b=botsOf("silver")[0];damageBot(1e9,"silver",b.index)');assert.ok(run('worldLoot.some(i=>i.type==="iron"&&i.count===16)'),'silver bots drop iron');
- console.log('PASS: silver bots — only in Finch II and Sparrow I, drop iron.');}
+// --- Bot species: only the changelog's red, blue and green bots roam the zones (plus Canary's square bots) ----------
+{for(const z of Object.keys(era.ZONES)){run(`initialize();zone="${z}";setupZone(true)`);assert.equal(run('botsOf("silver").length'),0,z+': no silver bots');}
+ run('initialize();zone="finch2";setupZone(true);worldLoot.splice(0);const b=botsOf("red")[0];damageBot(1e9,"red",b.index)');assert.ok(run('worldLoot.some(i=>i.type==="iron")&&worldLoot.some(i=>i.type==="explosives")'),'red bots drop resources (ℵ19)');
+ console.log('PASS: bot species — red, blue and green (and Canary square bots) only; red bots drop resources.');}

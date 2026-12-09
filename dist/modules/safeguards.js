@@ -6,7 +6,7 @@
 const SAFETY={
  maxLooseStacks:1200,     // loose item bodies inside one ship before stacks are merged (high: item logic counts stacks)
  hardLooseStacks:1600,    // …and before the oldest excess stacks are ejected from the ship
- maxCargoSpeed:40,        // m/s, loose items and expando boxes (stops pusher/loader launch exploits)
+ maxCargoSpeed:30,        // m/s, loose items and expando boxes (ℵ16+: "Max speed for in-ship objects lowered from 40 to 30")
  maxCrewSpeed:30,         // m/s, crew members
  compactionSeconds:2,     // an item wedged inside a solid tile this long is moved to the nearest open cell
  checkInterval:.25,       // seconds between the slower checks

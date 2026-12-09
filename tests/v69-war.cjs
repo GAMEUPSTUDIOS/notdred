@@ -37,8 +37,8 @@ assert.deepEqual(war().feed.at(-1),{...war().feed.at(-1),kind:'kill',a:'Ship C',
 // ---- A hit, then the target leaves the zone: no credit carried over.
 hit(C,A,50);to(C,'freeport');step(3);to(C,'sparrow');place(C,-60,0);step(3);C.run("shipHP=0;returnToFreeport('critical')");step(2);
 assert.equal(row(A).kills,0,'no kill credit after the target left the zone');assert.equal(row(C).deaths,1);assert.equal(war().feed.at(-1).kind,'lost');
-// ---- Zones without PvP keep no war (Finch I).
-to(A,'finch');to(B,'finch');step(5);const fsim=bus.sims.get('finch');assert.equal(fsim.run(`hostApi.pvpHit('B',100,{x:0,y:0},{x:1,y:0},'ammo','A')`),null,'no ship damage in Finch I');assert.ok(!bus.wars.has('finch'));
+// ---- Zones without PvP keep no war (the Freeports; Finch I has PvP since ℵ28).
+to(A,'freeport');to(B,'freeport');step(5);const fsim=bus.sims.get('freeport');assert.equal(fsim.run(`hostApi.pvpHit('B',100,{x:0,y:0},{x:1,y:0},'ammo','A')`),null,'no ship damage in a Freeport');assert.ok(!bus.wars.has('freeport'));
 
 // ---- Clients get the war text only when it changed; ships outside PvP zones get none.
 to(A,'sparrow');to(B,'sparrow');to(C,'sparrow');place(A,0,0);place(B,60,0);place(C,-60,0);step(5);
