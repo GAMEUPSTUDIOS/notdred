@@ -63,7 +63,7 @@ function createShard({index,zoneOwner,savedZones,post,warm=true}){
      const pil=!!st?.self?.piloting;if(pil&&!m.wasPiloting)post({t:'log',id:r.id,uid:m.uid,text:'started using helm.',kind:'helm'});m.wasPiloting=pil;
      if(st&&r.lastZone&&st.zone!==r.lastZone&&!r.zoneLogged){const pilot=[...r.members.values()].find(x=>x.wasPiloting);post({t:'log',id:r.id,uid:pilot?.uid||null,zoneTo:st.zone,kind:'zone'});r.zoneLogged=true;}
      out.push([m.uid,snapshotText(r.tick,st,bus.others(r,m.layoutSeen),pass.shared,bus.warFor(r,m)+(farPass===0||m.farZone!==st?.zone?(m.farZone=st?.zone,',"far":'+JSON.stringify(bus.far(r))):''))]);});
-    r.zoneLogged=false;r.lastZone=r.game.zoneId();}catch(e){recover(r,e);}}
+    r.zoneLogged=false;r.lastZone=r.game.zoneId();/* what each crew member did, for the server's terminal (v83) */for(const a of r.game.drainActivity())post({t:'log',id:r.id,uid:a.id,text:a.text,kind:'activity'});}catch(e){recover(r,e);}}
   if(out.length)post({t:'snap',list:out});}
 
  function drainInbox(r){const list=r.inbox;r.inbox=[];for(const [uid,msg] of list){if(!r.members.has(uid))continue;try{r.game.command(uid,msg);}catch(e){toUid(uid,{type:'error',message:errText(e)});}}}

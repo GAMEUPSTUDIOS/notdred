@@ -58,7 +58,13 @@ function cleanMotd(t){return String(t||'').replace(/\r\n?/g,'\n').replace(/[\x00
 const shortId=owner=>'#'+Buffer.from(String(owner).slice(0,12),'hex').toString('base64').replace(/[+/=]/g,'').slice(0,6);
 const rankFor=(r,owner)=>r.owner===owner?'captain':(['captain','crew'].includes(r.ranks?.[owner])?r.ranks[owner]:'guest');
 function person(r,ws){r.people??={};const p=r.people[ws.owner]??={short:shortId(ws.owner),name:ws.name,playtime:0,first:Date.now()};p.name=ws.name;p.last=Date.now();return p;}
-function logEvent(r,ws,text,kind='event'){r.log??=[];r.log.push({t:Date.now(),kind,who:ws?{name:ws.name,short:shortId(ws.owner),rank:rankOf(r,ws)}:null,text});if(r.log.length>LOG_MAX)r.log.splice(0,r.log.length-LOG_MAX);}
+// The server's terminal (v83): who connects and leaves, every ship-log line, and what each player does aboard (builds,
+// dismantles, crafts, clicks, items picked up and put down, helm, zones, chat). QUIET_LOG=1 turns it off.
+function stamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());}
+function who(ws){return ws?(ws.name||'Crew')+' '+shortId(ws.owner||''):'—';}
+function where(r){if(!r)return '';const z=era.ZONES[zoneOf(r)]?.name||zoneOf(r);return ' {'+(r.name||r.id)+' · '+z+'}';}
+function say(text){if(process.env.QUIET_LOG==='1')return;console.log(stamp()+' '+String(text).replace(/[\x00-\x1f]/g,' '));}
+function logEvent(r,ws,text,kind='event'){if(kind!=='time')say((ws?who(ws)+' ':'Ship: ')+String(text||kind)+where(r));r.log??=[];r.log.push({t:Date.now(),kind,who:ws?{name:ws.name,short:shortId(ws.owner),rank:rankOf(r,ws)}:null,text});if(r.log.length>LOG_MAX)r.log.splice(0,r.log.length-LOG_MAX);}
 // Bans (captain): the account can never join again until unbanned; anyone aboard is removed at once.
 // Vote kick (crew): crew members (and the captain) aboard vote to remove a guest who is aboard. A majority of the
 // crew-or-captain members aboard is needed; votes lapse after VOTE_MS; a vote-kicked guest cannot rejoin for 5 minutes.
@@ -94,7 +100,7 @@ function serverEval(ws,code){if(!serverCtx){serverCtx=vm.createContext({console,
   me:null});vm.runInContext('globalThis.help=()=>"stats() · ships() · shards() · findShip(nameOrId) · await inShip(nameOrId, code) · await inZone(zoneId, code) · say(text) · rooms, clients, era · log(...) · after/every(sec,fn)"',serverCtx);
  const tick=setInterval(()=>require('./live-code.cjs').tickTimers(serverCtx),1000/60);tick.unref();}
  serverCtx.me={name:ws.name,room:ws.room?.id};return require('./live-code.cjs').run(serverCtx,code);}
-async function chat(ws,text,comms=false){const r=ws.room;if(!r)throw Error('Join a ship to chat');const now=Date.now();if(now-(ws.lastChat||0)<600)throw Error('You are sending messages too fast');text=String(text||'').replace(/[\x00-\x1f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,200);if(!text)return;ws.lastChat=now;
+async function chat(ws,text,comms=false){const r=ws.room;if(!r)throw Error('Join a ship to chat');const now=Date.now();if(now-(ws.lastChat||0)<600)throw Error('You are sending messages too fast');text=String(text||'').replace(/[\x00-\x1f<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,200);if(!text)return;ws.lastChat=now;say(who(ws)+(comms?' (comms)':'')+': '+text+where(r));
  if(comms&&!(await shipRequest(r,{t:'call',fn:'commsCheck',args:[ws.uid]}).then(x=>x.ok&&x.value).catch(()=>false))){ws.lastChat=0;throw Error('Stand at a comms station to talk to other ships.');}
  if(comms){const t=txNow(r,now);if(t.n<=0){ws.lastChat=0;send(ws,txState(r));throw Error('No transmissions left — one recharges every 15 seconds.');}t.n--;if(t.n===TX_MAX-1)t.t=now;for(const c of r.members)send(c,txState(r));}
  const z=zoneOf(r),msg={type:'chat',from:ws.name,ship:info(r).name,shipTag:shipTag(r),rank:rankOf(r,ws),zone:era.ZONES[z]?.name||z,text,t:now,...(comms?{comms:true}:{})};
@@ -166,7 +172,7 @@ function onConnection(ws,req){clients.add(ws);ws.ip=String(req?visitorIP(req):ws
  if(Date.now()-ws.window>1000){ws.window=Date.now();ws.actions=0;}if(++ws.actions>90){if(ws.actions===91)send(ws,{type:'error',message:'Too many messages — slow down.'});if(ws.actions>400){ws.flooded=true;console.warn('[security] closing a flooding connection from '+ws.ip);(ws.terminate||ws.close)?.call(ws);}return;}
  {const size=typeof raw==='string'?raw.length:raw?.length||0;if(size>SMALL_MESSAGE){const head=(typeof raw==='string'?raw:Buffer.from(raw).toString('utf8',0,48)).slice(0,48);if(!/^\s*\{\s*"type"\s*:\s*"(import|eval)"/.test(head))throw Error('Message too large');}}
  const m=JSON.parse(raw);if(!m||typeof m!=='object'||Array.isArray(m))throw Error('Invalid message');
- if(m.type==='hello'){if(ws.authenticated)throw Error('Already connected');if(m.protocol!==1)throw Error('Protocol version mismatch');ws.token=typeof m.token==='string'&&/^[a-f0-9]{48}$/.test(m.token)?m.token:crypto.randomBytes(24).toString('hex');/* one player may have several ships open at once (a tab each): connections are only replaced per ship, in join() */{let set=sessions.get(ws.token);if(!set)sessions.set(ws.token,set=new Set());set.add(ws);}ws.owner=crypto.createHash('sha256').update(ws.token).digest('hex');ws.name=String(m.name||'Crew').replace(/[<>\x00-\x1f]/g,'').slice(0,24)||'Crew';ws.admin=!!tokenOK(m.devToken,ws.ip);ws.authenticated=true;send(ws,{type:'welcome',protocol:1,build:BUILD_ID,token:ws.token,self:ws.uid,rooms:list(ws),admin:ws.admin});return;}
+ if(m.type==='hello'){if(ws.authenticated)throw Error('Already connected');if(m.protocol!==1)throw Error('Protocol version mismatch');ws.token=typeof m.token==='string'&&/^[a-f0-9]{48}$/.test(m.token)?m.token:crypto.randomBytes(24).toString('hex');/* one player may have several ships open at once (a tab each): connections are only replaced per ship, in join() */{let set=sessions.get(ws.token);if(!set)sessions.set(ws.token,set=new Set());set.add(ws);}ws.owner=crypto.createHash('sha256').update(ws.token).digest('hex');ws.name=String(m.name||'Crew').replace(/[<>\x00-\x1f]/g,'').slice(0,24)||'Crew';ws.admin=!!tokenOK(m.devToken,ws.ip);ws.authenticated=true;say(who(ws)+' connected'+(ws.admin?' (dev)':''));send(ws,{type:'welcome',protocol:1,build:BUILD_ID,token:ws.token,self:ws.uid,rooms:list(ws),admin:ws.admin});return;}
  if(!ws.authenticated)throw Error('Send hello first');
  if((m.type==='create'||m.type==='join'||m.type==='import')&&typeof m.player==='string'){const n=m.player.replace(/[<>\x00-\x1f]/g,'').trim().slice(0,24);if(n)ws.name=n;}
  if(m.type==='ping')return send(ws,{type:'pong',t:Number(m.t)||0});
@@ -215,7 +221,7 @@ function onConnection(ws,req){clients.add(ws);ws.ip=String(req?visitorIP(req):ws
   console.log('[live code] '+(ws.name||'?')+' ran '+code.length+' chars on '+(m.target==='zone'?'the zone':m.target==='server'?'the server':'ship '+r.id));return;}
  if(m.type==='action'){if(!Number.isSafeInteger(m.seq)||m.seq<=ws.seq)return;ws.seq=m.seq;if(ws.ready&&ws.room.loaded)post(ws.room,{t:'command',uid:ws.uid,msg:m});}
  }catch(e){send(ws,{type:'error',message:String(e.message).slice(0,180)});}});
- ws.on('close',()=>{leave(ws);clients.delete(ws);uidSockets.delete(ws.uid);{const set=sessions.get(ws.token);if(set){set.delete(ws);if(!set.size)sessions.delete(ws.token);}}});ws.on('error',()=>{});send(ws,{type:'hello',protocol:1});}
+ ws.on('close',()=>{if(ws.authenticated)say(who(ws)+' disconnected'+(ws.room?' (was on '+(ws.room.name||ws.room.id)+')':''));leave(ws);clients.delete(ws);uidSockets.delete(ws.uid);{const set=sessions.get(ws.token);if(set){set.delete(ws);if(!set.size)sessions.delete(ws.token);}}});ws.on('error',()=>{});send(ws,{type:'hello',protocol:1});}
 wss.on('connection',onConnection);
 // Classic mode (Internet Explorer 6 / Windows 2000 and other very old browsers): the server runs a headless copy of
 // the game client per player, draws its view and serves it as pictures over plain HTTP.
@@ -257,7 +263,7 @@ function fromShard(s,m){try{switch(m.t){
  case 'snap':{for(const [uid,text] of m.list){const ws=uidSockets.get(uid);if(ws?.ready&&ws.readyState===WebSocket.OPEN){sentBytes+=text.length;ws.send(text);}}break;}
  case 'send':{const ws=uidSockets.get(m.uid);if(ws)send(ws,m.msg);break;}
  case 'info':{s.perf=m.perf;s.ships=m.rooms.length;s.zoneCounts=m.zones;for(const [id,name,score,zone,lag] of m.rooms){const r=rooms.get(id);if(r?.loaded&&r.shard===s.index){r.info={name,score,zone};r.name=name||r.name;r.score=score;r.lagMs=lag;}}break;}
- case 'log':{const r=rooms.get(m.id);if(!r)break;const ws=m.uid?uidSockets.get(m.uid)||null:null;if(m.kind==='zone')logEvent(r,ws,'teleported the ship to '+(era.ZONES[m.zoneTo]?.name||m.zoneTo)+'.','zone');else logEvent(r,ws,m.text,m.kind);break;}
+ case 'log':{const r=rooms.get(m.id);if(!r)break;const ws=m.uid?uidSockets.get(m.uid)||null:null;if(m.kind==='activity'){say(who(ws)+' '+m.text+where(r));break;}if(m.kind==='zone')logEvent(r,ws,'teleported the ship to '+(era.ZONES[m.zoneTo]?.name||m.zoneTo)+'.','zone');else logEvent(r,ws,m.text,m.kind);break;}
  // A ship changed zone into another shard's: hand it over, with only the crew still aboard.
  case 'migrate':{const r=rooms.get(m.id);if(!r)break;r.shard=m.to;const aboard=new Set([...r.members].map(ws=>ws.uid));if(m.state?.crew)m.state.crew=m.state.crew.filter(c=>aboard.has(c.id));
   shards[m.to].post({t:'adopt',id:r.id,name:r.name,state:m.state,tick:m.tick,lastGood:m.lastGood,members:(m.members||[]).filter(x=>aboard.has(x.uid)),inbox:m.inbox||[]});break;}

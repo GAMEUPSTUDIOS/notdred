@@ -232,6 +232,21 @@ Neither is ever switched on by itself; the page only offers them.
   - **Manage ship (v57):** the right-hand *Manage ship* box shows the ship name (captains rename it), who can join (public / private) with the invite links for classic and the full game, everyone who's been aboard with their rank (captains set ranks, kick, ban/unban; crew vote-kick guests), and the ship log.
   - **notdred.exe** includes classic mode and listens on your home network too: its window prints `http://<this PC's address>:8080/classic` for old computers in the house (Windows may ask to allow it through the firewall the first time — allow it on private networks).
 
+## Server terminal log (v83)
+The server prints a line for everything players do, with the time, the player's name and short id, and the ship and zone:
+```
+2026-12-10 07:30:09 Alice #56MXiP connected
+2026-12-10 07:30:09 Alice #56MXiP joined the ship. {Logger · Freeport I}
+2026-12-10 07:30:11 Alice #56MXiP clicked (3,2) holding Block {Logger · Freeport I}
+2026-12-10 07:30:11 Alice #56MXiP built Block at (3,2) {Logger · Freeport I}
+2026-12-10 07:30:12 Alice #56MXiP dismantled Block at (3,2) {Logger · Freeport I}
+2026-12-10 07:30:13 Alice #56MXiP: hello there {Logger · Freeport I}
+2026-12-10 07:30:13 Alice #56MXiP disconnected (was on Logger)
+```
+- Connects and disconnects, joining and leaving ships, everything in the ship logs (ranks, kicks, bans, MOTD, saves, zone moves, despawns), and chat.
+- Every action aboard except movement: clicks and right-clicks (with the cell and the item held), slot changes, builds and dismantles, fabricator queues, items picked up and put down (`carried +16 Iron`), taking and leaving the helm, the ship changing zone, dev menu use.
+- On the Linode: `sudo journalctl -u notdred -f` shows it live. Set `QUIET_LOG=1` to turn it off.
+
 ## Ladders, fabricator queue, text (v81)
 - **Where ships come back (v82):** a ship loaded again from the ship list comes back in the Freeport it was in, or the Freeport tied to the zone it was in (Finch I → Freeport I, Finch II → Freeport II, Sparrow I, The Pits and Canary → Freeport III), never Freeport I by default. A new test checks this after unloading, after the derelict return, and after a server restart.
 - **Ladders (v82):** touch a ladder and press W or S to take hold. Then you are locked to its centre: A / D do nothing, W / S climb, and Space is the only way off (carried the way you hold A or D). Walking, falling or jumping into a ladder does nothing by itself. The page now follows the server's ladder column, so it no longer pulls you sideways on a ladder.

@@ -251,3 +251,21 @@ function fly(x,y){docked=null;ship.setType('dynamic');ship.setFixedRotation(true
 function zoneTo(id){if(!ZONES[id])throw Error('Zones: '+Object.keys(ZONES).join(', '));snapshotZone();zone=id;setupZone(true);return 'now in '+ZONES[id].name;}
 function spawnAt(type,x,y,n=16){if(!TYPES.includes(type))throw Error('Unknown item '+type);spawnItem(type,V(+x,+y),V(0,0),n);return items.length+' loose stacks';}
 function hurt(x,y,hp){const t=blocks.get(key(x,y))||terrainAt({x,y});if(!t)throw Error('No tile at '+x+','+y);t.hp=Math.max(0,Math.min(100,+hp));t.hitAt=clock;return t.type||'block';}
+
+// ---- Activity (v83): what each crew member does, for the server's terminal (server.cjs prints it; it is not kept in the
+// ship log). Wrapped here so the game code stays the same in the browser.
+const activityOut=[];
+function activity(text){if(!currentCrew)return;activityOut.push({id:currentCrew.id,text});if(activityOut.length>500)activityOut.splice(0,activityOut.length-500);}
+function drainActivity(){return activityOut.splice(0);}
+function carriedCounts(){const out={};(slots||[]).forEach((t,i)=>{if(t)out[t]=(out[t]||0)+(stackCounts[i]||0);});return out;}
+function carriedDiff(a,b){const out=[];for(const t of new Set([...Object.keys(a),...Object.keys(b)])){const d=(b[t]||0)-(a[t]||0);if(d)out.push((d>0?'+':'−')+Math.abs(d)+' '+(NAMES[t]||t));}return out.join(', ');}
+function pieceAt(c){const k=key(c.x,c.y);if(blocks.has(k))return 'block';const t=terrainAt(c);if(t)return t.type==='fabricator'?(FABRICATORS[fabKind(t)]?.item||'fabricator'):t.type;const m=typeof mountHit==='function'?mountHit(c):null;if(m)return m.type;if(boxAt(V(c.x,c.y)))return 'storage';if(paintCells.has(k))return 'paint';return null;}
+{const _commit=commitBuild;commitBuild=function(c,t,r){const out=_commit.apply(this,arguments);activity('built '+(NAMES[t]||t)+' at ('+c.x+','+c.y+')');return out;};
+ const _remove=removeAt;removeAt=function(c){const was=pieceAt(c),n=blocks.size+terrain.size+mounts.length+boxes.length+paintCells.size;const out=_remove.apply(this,arguments);if(was&&blocks.size+terrain.size+mounts.length+boxes.length+paintCells.size<n)activity('dismantled '+(NAMES[was]||was)+' at ('+c.x+','+c.y+')');return out;};
+ const _craft=craft;craft=function(t,count=1){const out=_craft.apply(this,arguments);if(out)activity('queued '+count+'× '+(NAMES[t]||t)+' at the '+(FABRICATORS[fabKind(activeFab||nearFab())]?.name||'fabricator').toLowerCase());return out;};
+ const ACTION_TEXT={interact:'pressed E (use)',rotate:'rotated',drop:'dropped an item',recover:'pressed Unstuck',helm:'set the helm',portal:'used a portal',door:'changed a door',hatch:'set a hatch',pusher:'set a pusher',sign:'wrote a sign',paint:'painted',rename:'renamed the ship',repeat:'toggled Repeat Queue',clearQueue:'cleared a fabricator queue',material:'loaded or ejected fabricator materials',moveStack:'moved items in the inventory',spawnrank:'set the spawn rank',leave:'stepped off the helm/controller'};
+ const _command=command;command=function(id,msg){const a=msg?.action;if(a==='input'||!bindCrew(id))return _command.apply(this,arguments);
+  const before=carriedCounts(),wasPiloting=piloting,wasZone=zone;const out=_command.apply(this,arguments);bindCrew(id);const after=carriedCounts(),diff=carriedDiff(before,after);
+  let text=a==='edit'||a==='remove'?(a==='edit'?'clicked':'right-clicked')+' ('+cursorCell().x+','+cursorCell().y+')'+(tool&&tool!=='walk'?' holding '+(NAMES[tool]||tool):''):a==='select'?'selected slot '+((msg.slot|0)+1)+(slots[selected]?' ('+(NAMES[slots[selected]]||slots[selected])+')':''):a==='dev'?'used the dev menu: '+String(msg.op||'').slice(0,30):a==='craft'?null:ACTION_TEXT[a]||a;
+  if(piloting!==wasPiloting)text=(text?text+'; ':'')+(piloting?'took the helm':'left the helm');if(zone!==wasZone)text=(text?text+'; ':'')+'ship moved to '+(ZONES[zone]?.name||zone);
+  if(diff)text=(text?text+'; ':'')+'carried '+diff;if(text)activity(text);storeCrew();return out;};}
