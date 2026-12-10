@@ -19,9 +19,13 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  // Stand by the starter fabricator, open its window, queue three blocks.
  await ship(`(()=>{const f=terrainOfType('fabricator')[0],q=f.body.getPosition();for(const id of crew.keys()){bindCrew(id);piloting=false;player.setTransform(V(q.x,q.y+.8),0);storeCrew();}return 1;})()`);await p.waitForTimeout(800);
  await p.evaluate(()=>openCraft(terrainOfType('fabricator')[0]));await p.waitForTimeout(300);assert.ok(await p.evaluate(()=>el('craft').open),'the window is open');
- await p.evaluate(()=>craft('block',3));
+ // Clicking a tile takes one off: queue ladders behind, click their tile twice.
+ await p.evaluate(()=>{craft('block',3);craft('ladder',3);});await p.waitForFunction(()=>document.querySelectorAll('#queueview .qgroup').length===2,null,{timeout:4000});
+ for(let k=0;k<2;k++){await p.click('#queueview .qgroup[data-group="1"]');await p.waitForTimeout(250);}
+ await p.waitForFunction(()=>(activeFab?.queue||[]).filter(t=>t==='ladder').length===1,null,{timeout:3000});assert.match(await p.evaluate(()=>document.querySelector('#queueview .qgroup[data-group="1"] b').textContent),/^1x$/,'two ladders taken off by clicking their tile');
+ await p.click('#queueview .qgroup[data-group="1"]');await p.waitForFunction(()=>!(activeFab?.queue||[]).includes('ladder'),null,{timeout:3000});
  await p.waitForFunction(()=>activeFab&&(activeFab.job||activeFab.queue.length),null,{timeout:4000});
- {const g=await p.evaluate(()=>[...document.querySelectorAll('#queueview .qgroup')].map(e=>e.querySelector('b').textContent+' '+e.title));assert.equal(g.length,1,'three blocks make one tile: '+g);assert.match(g[0],/^[23]x [23] × Block$/,'counted as in the game ("3x"): '+g[0]);}
+ {const g=await p.evaluate(()=>[...document.querySelectorAll('#queueview .qgroup')].map(e=>e.querySelector('b').textContent+' '+e.title));assert.equal(g.length,1,'three blocks make one tile: '+g);assert.match(g[0],/^[123]x [123] × Block — click to take one off$/,'counted as in the game ("3x"): '+g[0]);}
  assert.ok(/Block/.test(await p.evaluate(()=>el('queuestatus').textContent)),'the job shows while it runs');
  // Blocks take 1 s each: after 5 s all three are done.
  await p.waitForTimeout(5000);

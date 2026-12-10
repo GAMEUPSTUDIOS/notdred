@@ -221,3 +221,20 @@ body.touch #toast{max-width:90vw;white-space:normal;text-align:center}
 #recipes button{height:auto!important;min-height:64px}#recipes button small{display:block;max-width:100%;white-space:normal;overflow-wrap:break-word;line-height:1.15;text-align:center}
 .toolbox strong{display:none!important}
 .rank{text-shadow:none!important;white-space:nowrap;line-height:12px;vertical-align:1px}   /* the crew list's outline made the badge's letters spill out of it */
+.qgroup{cursor:pointer}.qgroup:hover{outline:2px solid #ffff00}
+
+/* v84: the main menu on phones and tablets. The lobby scrolls with a finger; once connected the ship list comes first
+   (server and account settings below it); buttons, fields and the checkbox are big enough to tap; no sideways scroll. */
+body.touch #lobby{overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;-webkit-user-select:auto;user-select:auto}
+body.touch #lobby button,body.touch #lobby .joinbtn{min-height:44px;min-width:44px;padding:8px 14px;font-size:16px}
+body.touch #lobby input:not([type=checkbox]),body.touch #lobby select{min-height:44px;font-size:16px}   /* 16px: iOS does not zoom in on focus */
+body.touch #lobby input[type=checkbox]{width:26px;height:26px;vertical-align:middle}
+body.touch #lobby .litetoggle{display:flex;align-items:center;gap:10px;min-height:44px}
+@media (max-width:900px),(max-height:540px){
+ body.touch #lobby:not([hidden]){display:flex;flex-direction:column}   /* (never over the game: [hidden] still hides it) */body.touch #lobby>*{flex-shrink:0}
+ body.touch #lobby nav{order:0}body.touch #lobby aside{order:1;position:static;width:auto;min-height:0;max-width:none}body.touch #lobby main{order:2;margin:10px;min-height:0}
+ body.touch #lobby.connected main{order:1}body.touch #lobby.connected aside{order:2}
+ body.touch #lobby .shipcards#shipcards{max-height:none;overflow:visible}
+ body.touch #lobby fieldset{margin:8px 10px;padding:8px 12px}
+}
+body.touch #lobby[hidden]{display:none!important}

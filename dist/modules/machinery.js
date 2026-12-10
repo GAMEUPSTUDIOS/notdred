@@ -5,6 +5,10 @@ function transferMaterial(type,eject=false){if(!activeFab||!TYPES.includes(type)
 
 function clearQueue(){if(!activeFab)return;activeFab.queue=[];if(activeFab.job){for(const [m,n] of Object.entries(recipeNeeds(activeFab.job.type)||{}))inventory[m]+=n;activeFab.job=null}renderRecipes();save(true)}
 
+// Clicking a tile in the queue takes one of that item off it (the last one of that run). If the run is only the item
+// being made, that job stops and its materials go back into the fabricator's bins.
+function unqueueOne(group){const f=activeFab;if(!f||!Number.isInteger(group)||group<0)return false;const run=[...(f.job?[f.job.type]:[]),...f.queue];let g=-1,end=-1;for(let i=0;i<run.length;i++){if(i===0||run[i]!==run[i-1])g++;if(g===group)end=i;else if(g>group)break;}if(end<0)return false;
+ const qi=end-(f.job?1:0);if(qi>=0)f.queue.splice(qi,1);else{for(const [m,n] of Object.entries(recipeNeeds(f.job.type)||{}))f.materials[m]=(f.materials[m]||0)+n;f.job=null;}renderRecipes();save(true);return true;}
 function craft(t,count=1){const f=activeFab||nearFab();if(!f||!recipeNeeds(t)||piloting)return false;if(!FABRICATORS[fabKind(f)].recipes.includes(t)){toast('A '+FABRICATORS[fabKind(f)].name+' cannot make '+NAMES[t]+'.');return false;}if(f.queue.length+count>32){toast('Queue limit: 32.');return false}for(let i=0;i<count;i++)f.queue.push(t);if(activeFab)renderRecipes();save(true);return true}
 
 // Machines never swallow loose items thrown or dropped onto them: a player loads one by clicking it with the item in

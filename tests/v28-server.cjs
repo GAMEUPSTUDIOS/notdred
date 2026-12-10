@@ -51,7 +51,7 @@ const until=async(f,ms=4000,label='condition')=>{const t=Date.now();while(!f()){
  const self=c=>c.snaps.at(-1).self,me=c=>c.snaps.at(-1).crew.find(x=>x.id===self(c).id);
  assert.equal(self(cap).rank,'captain');assert.equal(self(mate).rank,'guest','joiners start as guests');
  // Guests can do everything aboard except captain-only things (ship name, doors, spawn points, moderation) and signs.
- mate.act('rename',{name:'Mutiny'});mate.act('sign',{cell:{x:0,y:0},text:'x'});await sleep(300);assert.ok(mate.notices.some(n=>/Only the captain/.test(n)),'told why (captain only)');assert.ok(mate.notices.some(n=>/Guests cannot/.test(n)),'told why (signs)');
+ mate.act('rename',{name:'Mutiny'});mate.act('sign',{cell:{x:0,y:0},text:'x'});for(let i=0;i<60&&!(mate.notices.some(n=>/Only the captain/.test(n))&&mate.notices.some(n=>/Guests cannot/.test(n)));i++)await sleep(50);/* (notices ride the next snapshots) */assert.ok(mate.notices.some(n=>/Only the captain/.test(n)),'told why (captain only)');assert.ok(mate.notices.some(n=>/Guests cannot/.test(n)),'told why (signs)');
  // …until the captain makes them crew. Only the captain can set ranks.
  mate.send({type:'rank',crew:self(cap).id,rank:'guest'});await until(()=>mate.errors.some(e=>/Only the captain/.test(e)));
  cap.send({type:'rank',crew:self(mate).id,rank:'crew'});await until(()=>self(mate).rank==='crew',3000,'promoted');assert.equal(me(cap)?.rank??'captain','captain');

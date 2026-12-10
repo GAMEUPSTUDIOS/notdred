@@ -232,6 +232,10 @@ Neither is ever switched on by itself; the page only offers them.
   - **Manage ship (v57):** the right-hand *Manage ship* box shows the ship name (captains rename it), who can join (public / private) with the invite links for classic and the full game, everyone who's been aboard with their rank (captains set ranks, kick, ban/unban; crew vote-kick guests), and the ship log.
   - **notdred.exe** includes classic mode and listens on your home network too: its window prints `http://<this PC's address>:8080/classic` for old computers in the house (Windows may ask to allow it through the firewall the first time — allow it on private networks).
 
+## Fabricator queue clicks; the main menu on phones (v84)
+- Click a tile in a fabricator's queue to take one of that item off (the last one of that run). If that tile is only the item being made, the job stops and its materials go back into the fabricator's bins. The tiles no longer redraw while a job runs, so clicks always land.
+- **Main menu on phones and tablets:** it scrolls with a finger; every button and field is at least 44 px tall and text fields use 16 px text (so iOS doesn't zoom in); the Reduced graphics checkbox is bigger. On phones, once connected the ship list comes first, at the top, with the Server and Account boxes below it.
+
 ## Server terminal log (v83)
 The server prints a line for everything players do, with the time, the player's name and short id, and the ship and zone:
 ```
