@@ -1,4 +1,6 @@
 'use strict';
+// The machine fields the server's state() sends when set (game.js state(): machines).
+const MACHINE_FIELDS=['materials','queue','job','repeat','credit','hp','busy','lastOut','sent','output'];
 let netMined=[],netOthers=new Map(),netCaptain=false,netCrewKey='';
 // Ships beyond view range (minimap only: [id,x,y,hp,maxHp,w,h,name]) and this zone's PvP war (board + kill feed).
 let netFar=[],netWar=null;const netWarSeen=new Map();
@@ -61,7 +63,7 @@ function receiveSnapshot(s,tick){if(tick<netTick)return;/* compact bots: [specie
  for(const b of s.blocks){const t=blocks.get(key(b.x,b.y));if(t)t.hp=b.hp;}
  for(const value of s.terrain){const t=(value.type==='paint'?paintCells:terrain).get(key(value.x,value.y));if(t)Object.assign(t,value);}s.mounts.forEach((m,i)=>{if(mounts[i])Object.assign(mounts[i],m);});
  applyNetItems(s);
- /* physics machines: by id */{const seen=new Set();for(const m of s.machines||[]){seen.add(m.id);let t=terrain.get(m.id);const {type,id,x,y,vx,vy,...f}=m;if(!t||!t.body)t=spawnMachine(type,V(x,y),{},id);Object.assign(t,f);t.body.setTransform(V(x,y),0);t.body.setLinearVelocity(V(vx||0,vy||0));}for(const t of [...terrain.values()])if(t.body&&!seen.has(t.id)){inside.destroyBody(t.body);terrain.delete(t.key);}syncMachines();}
+ /* physics machines: by id */{const seen=new Set();for(const m of s.machines||[]){seen.add(m.id);let t=terrain.get(m.id);const {type,id,x,y,vx,vy,...f}=m;if(!t||!t.body)t=spawnMachine(type,V(x,y),{},id);/* the server leaves out what is empty (a finished job, no output): clear it here too, or a finished job stays on screen */for(const k of MACHINE_FIELDS)if(!(k in f))delete t[k];Object.assign(t,f);t.body.setTransform(V(x,y),0);t.body.setLinearVelocity(V(vx||0,vy||0));}for(const t of [...terrain.values()])if(t.body&&!seen.has(t.id)){inside.destroyBody(t.body);terrain.delete(t.key);}syncMachines();}
  while(boxes.length>s.boxes.length)inside.destroyBody(boxes.pop().body);/* expando boxes: the server's size (a box that grew used to stay its old size here, and being put where the bigger one's
   centre is each snapshot it fell and was put back — it shook), and its motion led to the present and eased in */
  {const lead=Math.min(netAge()+netRTT/2,.25);s.boxes.forEach((b,n)=>{if(!boxes[n])spawnBox(V(b.x,b.y),b.materials);const o=boxes[n];o.materials=b.materials;
