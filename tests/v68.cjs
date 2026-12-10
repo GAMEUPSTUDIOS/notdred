@@ -34,8 +34,11 @@ assert.ok(B.run('shipHP')<sh&&!sim('sparrow').run('shots.some(s=>s.inside!=null)
 {const g=Z.generate(4242,era.ZONES.pits.gen),P=g.pit;for(const r of P.rooms)for(let x=r.x0;x<=r.x1;x++)for(let y=r.y1+1;y<P.band.y0;y++)assert.notEqual(g.kinds[y*g.width+x],1,'no hazard wall under the loot room');assert.equal(P.band.y0,P.rooms[0].y1+1,'loot band starts right under the room');}
 // ---- One ship on its own: ladders, machines, boxes, shredders ---------------------------------------------------------
 {const g=createRoom(null);g.join('c','c',true,'captain');for(let i=0;i<5;i++)g.tick(1/60);const R=c=>JSON.parse(g.run(`(()=>{bindCrew("c");try{return JSON.stringify(${c});}finally{storeCrew();}})()`));
- // The starter ship's ladder leads up to a walkway: climb to the top, A steps you onto it.
+ // The starter ship's ladder leads up to a walkway: climb to the top; A alone does nothing (locked, v81), Space + A
+ // jumps you onto it.
  R('(player.setTransform(V(-1,1.86),0),player.setLinearVelocity(V(0,0)),1)');for(let i=0;i<150;i++){g.command('c',{action:'input',keys:{w:true}});g.tick(1/60);}
+ for(let i=0;i<20;i++){g.command('c',{action:'input',keys:{a:true}});g.tick(1/60);}assert.equal(R('[player.getPosition().x,climbing]').join(),'-1,true','A alone: still on the ladder');
+ for(let i=0;i<3;i++){g.command('c',{action:'input',keys:{a:true,' ':true}});g.tick(1/60);}
  for(let i=0;i<40;i++){g.command('c',{action:'input',keys:{a:true}});g.tick(1/60);}for(let i=0;i<30;i++){g.command('c',{action:'input',keys:{}});g.tick(1/60);}
  const off=R('[player.getPosition().x,player.getPosition().y,climbing,grounded]');assert.ok(off[0]<-1.6&&Math.abs(off[1]+1.13)<.05&&!off[2]&&off[3],'off the top of the ladder onto the walkway: '+off);
  // Breaking a fabricator drops its contents beside it (not into a full inventory), all of it pick-up-able.

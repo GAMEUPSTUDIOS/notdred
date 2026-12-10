@@ -41,7 +41,7 @@ assert.deepEqual(JSON.parse(C.run('JSON.stringify(items.filter(i=>["iron","flux"
 
 // ---- A resting pile with a crew member standing in it falls asleep, and then costs (almost) nothing to send.
 const D={id:'D'};D.game=createRoom(null,{});D.game.join('d','D',true,'captain');const run=D.game.run,dstep=n=>{for(let i=0;i<n;i++)D.game.tick(1/60);};
-run('bounds={l:-30,r:30,t:-20,b:12};rebuildShell();rebuildMounts();');const pp=JSON.parse(run('JSON.stringify(player.getPosition())'));
+run('bounds={l:-30,r:30,t:-20,b:12};rebuildShell();rebuildMounts();bindCrew("d");player.setTransform(V(4,player.getPosition().y),0);storeCrew();');/* (clear of the ladder: v81 catches a crew member falling past one) */const pp=JSON.parse(run('JSON.stringify(player.getPosition())'));
 run(`for(let k=0;k<160;k++)spawnItem(['iron','flux','ammo','block'][k%4],V(${pp.x}-6+Math.random()*12,${pp.y}-9+Math.random()*8),V(0,0),1+(k%7))`);
 dstep(900);assert.ok(run('(()=>{const it=new Set(items.map(i=>i.body));for(let e=player.getContactList();e;e=e.next)if(e.contact.isTouching()&&it.has(e.other))return true;return false;})()'),'the crew member is standing in the pile');
 assert.equal(run('items.filter(i=>i.body.isAwake()).length'),0,'the whole pile sleeps');

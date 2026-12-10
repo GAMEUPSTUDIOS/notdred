@@ -232,6 +232,11 @@ Neither is ever switched on by itself; the page only offers them.
   - **Manage ship (v57):** the right-hand *Manage ship* box shows the ship name (captains rename it), who can join (public / private) with the invite links for classic and the full game, everyone who's been aboard with their rank (captains set ranks, kick, ban/unban; crew vote-kick guests), and the ship log.
   - **notdred.exe** includes classic mode and listens on your home network too: its window prints `http://<this PC's address>:8080/classic` for old computers in the house (Windows may ask to allow it through the firewall the first time — allow it on private networks).
 
+## Ladders, fabricator queue, text (v81)
+- **Ladders lock you to their centre.** W / S climb; A / D do nothing while you hold a ladder (at the top they used to step you off sideways). Space jumps off, carried the way you hold A or D. Falling or jumping into a ladder catches you, so you never slide sideways or drop past one in mid-air. On the floor you walk past a ladder's foot and walk away from it after climbing down; S at a ladder's bottom end with nothing under you lets go. The page now follows the server's ladder column, so it no longer pulls you sideways on a ladder.
+- **Fabricator queue as in the game:** runs of the same item share one tile with a count ("6x"), the item being made first with its progress along the bottom; hover a tile for the item's name. The line under it says what is being made and how long is left.
+- **No more spilling text:** hotbar slots show the item and its count (the name is on hover and in the hint), so long names like "Engineering fabricator" no longer spill out of the slot; recipe names wrap inside their tiles; the rank badge in the crew list no longer smears past its edge; the minimap's PvP label is short ("PVP · FIRE −60%").
+
 ## Fixes (v80)
 - **Fixed: fabricators showing a job that was already finished.** The server leaves a finished job out of its updates, and the page kept the last one it had, so the fabricator window (and the fabricator's lights) showed an item still in progress after it had come out, and the queue looked stuck. The page now clears anything the server no longer sends, for every machine.
 

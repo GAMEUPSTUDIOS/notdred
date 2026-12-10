@@ -210,3 +210,14 @@ body.touch #toast{max-width:90vw;white-space:normal;text-align:center}
 /* small screens: the lobby in one column */
 @media (max-width:540px),(max-height:540px){body.touch #lobby aside{position:static;width:auto;min-height:0}body.touch #lobby main{margin:10px}body.touch #lobby .shipcards button{width:140px;height:150px;font-size:17px}body.touch #lobby .shipcards strong{font-size:60px}
  body.touch .brand{font-size:12px!important}body.touch .zone{font-size:11px}}
+
+/* v81: the fabricator queue in grouped tiles ("6x"), as in the game; one-line labels that never spill out of their tile;
+   hotbar slots show the item, its count and (on hover) its name */
+#queueview{min-height:58px;gap:4px}
+.qgroup{position:relative;width:52px;height:52px;display:inline-flex;align-items:center;justify-content:center;background:#151d22;border:2px inset #56636b}
+.qgroup img{width:38px;height:38px;image-rendering:pixelated}
+.qgroup b{position:absolute;left:3px;bottom:2px;font:bold 14px Arial;color:#fff;text-shadow:1px 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000;z-index:1}
+.qgroup i{position:absolute;left:0;bottom:0;height:4px;background:#36f83c}
+#recipes button{height:auto!important;min-height:64px}#recipes button small{display:block;max-width:100%;white-space:normal;overflow-wrap:break-word;line-height:1.15;text-align:center}
+.toolbox strong{display:none!important}
+.rank{text-shadow:none!important;white-space:nowrap;line-height:12px;vertical-align:1px}   /* the crew list's outline made the badge's letters spill out of it */

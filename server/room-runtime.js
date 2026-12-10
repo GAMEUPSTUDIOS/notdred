@@ -182,7 +182,7 @@ const RESYNC=40;function listDelta(m,field,L,own,scope=''){const sent=m[field+'S
  if(!sent||sent.scope!==scope||n%RESYNC===0){own[field+'Full']=L.recs;}else{const up=[],gone=[];L.recs.forEach((r,k)=>{if(sent.map.get(r[0])!==L.json[k])up.push(r);});for(const id of sent.map.keys())if(!now.has(id))gone.push(id);if(up.length)own[field+'Up']=up;if(gone.length)own[field+'Gone']=gone;}
  m[field+'Sent']={scope,map:now};}
 function snapshotOwn(id,sh){const m=crew.get(id);if(!m)return null;bindCrew(id);
- const own={zone,stacks:slots.map((type,i)=>type?{type,count:stackCounts[i]}:null),slots:[...slots],inventory:{},self:{id,selected,tool,piloting,facing,climbing,rotation:buildRotation,pusherPull,buildJob,manning,rank:m.rank||'guest',noclip:!!m.noclip,sandbox:!!m.sandbox,shipNoclip},notices:(m.notices||[]).splice(0),kick:shipKick};
+ const own={zone,stacks:slots.map((type,i)=>type?{type,count:stackCounts[i]}:null),slots:[...slots],inventory:{},self:{id,selected,tool,piloting,facing,climbing,ladderX,rotation:buildRotation,pusherPull,buildJob,manning,rank:m.rank||'guest',noclip:!!m.noclip,sandbox:!!m.sandbox,shipNoclip},notices:(m.notices||[]).splice(0),kick:shipKick};
  const zd={...sh.zone},sent=m.minedSent;if(sent&&sent.zone===zone&&sent.seed===sh.seed&&sent.count<=sh.mined.length)own.minedAdd=sh.mined.slice(sent.count);else{own.minedReset=true;zd.mined=sh.mined;}m.minedSent={zone,seed:sh.seed,count:sh.mined.length};own.zoneData={[zone]:zd};
  // The ship's tiles go to each crew member only when they change (built, removed, damaged, repaired): an 80×80
  // battleship has thousands of them, which would otherwise be resent 20 times a second. null = "same as before".

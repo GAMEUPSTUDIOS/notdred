@@ -21,13 +21,14 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  await p.evaluate(()=>openCraft(terrainOfType('fabricator')[0]));await p.waitForTimeout(300);assert.ok(await p.evaluate(()=>el('craft').open),'the window is open');
  await p.evaluate(()=>craft('block',3));
  await p.waitForFunction(()=>activeFab&&(activeFab.job||activeFab.queue.length),null,{timeout:4000});
- assert.ok(/Block/.test(await p.evaluate(()=>el('queueview').textContent)),'the job shows while it runs');
+ {const g=await p.evaluate(()=>[...document.querySelectorAll('#queueview .qgroup')].map(e=>e.querySelector('b').textContent+' '+e.title));assert.equal(g.length,1,'three blocks make one tile: '+g);assert.match(g[0],/^[23]x [23] × Block$/,'counted as in the game ("3x"): '+g[0]);}
+ assert.ok(/Block/.test(await p.evaluate(()=>el('queuestatus').textContent)),'the job shows while it runs');
  // Blocks take 1 s each: after 5 s all three are done.
  await p.waitForTimeout(5000);
  const st=await p.evaluate(()=>({job:activeFab?.job??null,queue:activeFab?.queue?.length,open:el('craft').open,view:el('queueview').textContent,blocks:items.filter(i=>i.type==='block').reduce((n,i)=>n+i.count,0)}));
  const srvSide=JSON.parse(JSON.parse((await ship(`JSON.stringify({job:terrainOfType('fabricator')[0].job||null,queue:terrainOfType('fabricator')[0].queue.length})`)).result));
  assert.deepEqual(srvSide,{job:null,queue:0},'the server finished the queue');
- assert.equal(st.job,null,'no finished job left on the page: '+st.view);assert.equal(st.queue,0);assert.ok(st.open);assert.ok(!/progress|Block/i.test(st.view.replace(/queue/ig,''))||!/Block/.test(st.view),'the window no longer shows a block in progress: '+st.view);
+ assert.equal(st.job,null,'no finished job left on the page: '+st.view);assert.equal(st.queue,0);assert.ok(st.open);assert.equal(await p.evaluate(()=>document.querySelectorAll('#queueview .qgroup').length),0,'no tiles left in the queue');
  assert.ok(st.blocks>=3,'the three blocks lie at the item doors ('+st.blocks+')');
  assert.deepEqual(errors,[]);ok=true;console.log('PASS: v80 — the fabricator window follows the server: a finished job and an emptied queue are cleared on the page.');
 }catch(e){console.error(e);console.error(log.slice(-1500));}finally{try{await b?.close();}catch{}srv.kill('SIGTERM');await sleep(300);fs.rmSync(dataDir,{recursive:true,force:true});process.exit(ok?0:1);}})();
