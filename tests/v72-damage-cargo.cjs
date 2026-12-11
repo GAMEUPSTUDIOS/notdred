@@ -32,11 +32,13 @@ assert.deepEqual(per.map(v=>+v.toFixed(3)),[88,80],'a block and a walkway each l
 const before=B.run('mounts.length');B.run("const m=mounts.find(m=>m.starterRC);m.starterRC=false;CRITICAL.deleteChance=0;for(let k=0;k<20&&mounts.includes(m);k++)hitShipTile(m,'mount',100);CRITICAL.deleteChance=.1;");step(5);
 assert.equal(B.run('mounts.length'),before-1,'an (ordinary) RC turret broke off');assert.ok(sim.run("worldLoot.some(i=>i.type==='turret')"),'and dropped into the zone');
 
-// ---- A big ship's hatch draws in loot lying on the floor right beside its hull (not only near its middle).
+// ---- A big ship's hatch draws in loot touching its hull anywhere (not only near its middle).
 const C=mk('C');step(5);C.run("snapshotZone();zone='finch';setupZone(true)");step(5);C.run('bounds={l:-20,r:20,t:-14,b:6};rebuildShell();rebuildMounts();updateShipMass();');step(10);
 const fsim=bus.sims.get('finch');const spot=JSON.parse(fsim.run(`(()=>{const g=zoneGrid();const out=[];for(let y=2;y<g.height-3;y++)for(let x=8;x<g.width-8;x++){let ok=true;for(let dy=-6;dy<=0&&ok;dy++)for(let dx=-7;dx<=7;dx++)if(g.solid[(y+dy)*g.width+x+dx]){ok=false;break;}if(!ok)continue;let floor=true;for(let dx=-7;dx<=7;dx++)if(!g.solid[(y+1)*g.width+x+dx])floor=false;if(floor)out.push({x:g.minX+x*g.cell,y:g.minY+y*g.cell});}return JSON.stringify(out[Math.floor(out.length/2)]);})()`));
 const e=JSON.parse(C.run('JSON.stringify(shipExtents())'));C.run(`fly(${spot.x},${spot.y+2-e.b-.5})`);step(60);const sp=JSON.parse(C.run('JSON.stringify(ship.getPosition())'));
-fsim.run(`zsAddLoot('iron',${sp.x+e.r+3},${spot.y+1},16,0,0,0);zsAddLoot('flux',${sp.x+e.l-3},${spot.y+1},4,0,0,0)`);step(500);
+// A box lying a metre clear of the hull stays put: a hatch only takes boxes that touch the ship (v85).
+fsim.run(`zsAddLoot('ammo',${sp.x+e.r+4.5},${spot.y+1},8,0,0,0)`);step(300);assert.ok(fsim.run('worldLoot.some(i=>i.type==="ammo")'),'a box not touching the hull is not drawn in');fsim.run('for(const i of [...worldLoot])if(i.type==="ammo")removeWorldLoot(i)');
+fsim.run(`zsAddLoot('iron',${sp.x+e.r+2},${spot.y+1},16,0,0,0);zsAddLoot('flux',${sp.x+e.l-2},${spot.y+1},4,0,0,0)`);step(500);
 assert.deepEqual(JSON.parse(C.run('JSON.stringify(items.filter(i=>["iron","flux"].includes(i.type)).map(i=>i.type).sort())')),['flux','iron'],'both stacks beside the big hull were collected');
 
 // ---- A resting pile with a crew member standing in it falls asleep, and then costs (almost) nothing to send.

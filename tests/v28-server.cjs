@@ -27,7 +27,7 @@ const {createRoom}=require('../server/room.cjs'),{ZoneBus}=require('../server/zo
  place(A,far.x,far.y);place(B,far.x+30,far.y);step(2);
  A.run('addWorldLoot("flux",V(ship.getPosition().x+12,ship.getPosition().y),4,V(0,0))');step(2);assert.ok(sim.run('worldLoot.some(i=>i.type==="flux")'),'loot from A is in the shared world');
  assert.ok(B.game.snapshot('B-crew').zoneData.finch.loot.some(l=>l.type==='flux'),'B sees it');
- const lootAt=sim.run('worldLoot.find(i=>i.type==="flux").body.getPosition()');place(B,lootAt.x+9,lootAt.y);sim.run('for(const i of worldLoot)i.grace=0');step(2);
+ const lootAt=sim.run('worldLoot.find(i=>i.type==="flux").body.getPosition()');place(B,lootAt.x+7,lootAt.y);/* (the box touches B's hull: a hatch only takes what touches) */sim.run('for(const i of worldLoot)i.grace=0');step(2);
  B.run('const h=[...terrain.values()].find(t=>t.type==="starter_hatch");h.filterMode="all";h.outputTimer=0;');step(120);
  assert.ok(B.run('items.some(i=>i.type==="flux")')||!sim.run('worldLoot.some(i=>i.type==="flux")'),'B’s hatch took the flux');
  // Hulls are real bodies in one world: one ship can shove another.

@@ -56,9 +56,10 @@ const ZONES = {
   freeport3: {id: 'freeport3', name: 'Freeport III', kind: 'safe', pvp: null, half: {w: 220, h: 220},
     blurb: 'Safe Zone. Weapons Disabled.', bg: '#4b4b4b', shotGravity: 0, bots: {},
     portals: [{to: 'sparrow', x: 0, y: -28}]},
-  // ℵ28: "PvP has been re-enabled in Finch zones". Ships rated over 2500 are slowed there (COMBAT_RATING).
-  finch: {id: 'finch', name: 'Finch I', kind: 'combat', pvp: {},
-    blurb: 'PvP Enabled.', bg: '#447477', shotGravity: 10,
+  // Finch I has no PvP — the owner's choice for new players (as from ℵ15, "Disabled PvP damage in 'Finch' zones", until
+  // ℵ28 re-enabled it). Only bots hurt ships here. Finch II keeps ℵ28's PvP; ships rated over 2500 are slowed there.
+  finch: {id: 'finch', name: 'Finch I', kind: 'combat', pvp: null,
+    blurb: 'PvP Disabled.', bg: '#447477', shotGravity: 10,
     // width/height/threshold/salt 117/67/.59/0 reproduce the original single Finch map exactly.
     gen: {width: 117, height: 67, threshold: .59, salt: 0, oreChance: .03, scale: ZONE_SCALE, clear: SHIP_CLEARANCE},
     bots: {red: 40}, portalsTo: ['freeport', 'sparrow']},
@@ -110,14 +111,14 @@ const MISSIONS = {intervalSeconds: 45 * 60, durationSeconds: 15 * 60, rotation: 
 const TREASURE_LOOT = [['flux', 8], ['turret', 1], ['booster', 6], ['explosives', 16], ['sniper', 16], ['breaker', 8], ['iron', 16]];
 
 // PvP (ships sharing a zone can shoot each other with RC turrets):
-//   pvp: null                    no ship-to-ship damage (safe zones).
-//   pvp: {}                      full damage for every ship (Finch I and II since ℵ28, Sparrow I, The Pits, Canary).
+//   pvp: null                    no ship-to-ship damage (safe zones; Finch I by the owner's choice).
+//   pvp: {}                      full damage for every ship (Finch II since ℵ28, Sparrow I, The Pits, Canary).
 //   Hitting your own ship (a ricochet, running into your own slug) always does full damage, in any combat zone.
 //   pvp: {sizeFull, sizeZero}    (unused at ℵ30) damage scales with the shooter's hull size in tiles.
 // Combat rating (ℵ27++): "playerCount*400 + RCTurretCount*100 + (width+height)*20". In Finch zones a ship rated over
 // 2500 has its turret fire rate cut (ℵ28 "Turret shooting speed will be reduced"); the penalty was 60% at ℵ30
 // ("Increased the fire-rate penalty for ships with excessive ratings to 60%"): 60% longer between shots.
-const COMBAT_RATING = {perPlayer: 400, perRCTurret: 100, perSize: 20, limit: 2500, fireRatePenalty: .6, zones: ['finch', 'finch2']};
+const COMBAT_RATING = {perPlayer: 400, perRCTurret: 100, perSize: 20, limit: 2500, fireRatePenalty: .6, zones: ['finch2']};   // Finch I: no PvP, so no penalty
 function combatRating(players, rcTurrets, b) { return players * COMBAT_RATING.perPlayer + rcTurrets * COMBAT_RATING.perRCTurret + (b ? (b.r - b.l + 1) + (b.b - b.t + 1) : 0) * COMBAT_RATING.perSize; }
 // This ship's rating: crew aboard (1 in single player), every turret on the hull, hull width + height in ship tiles.
 function shipCombatRating() {

@@ -22,14 +22,14 @@ arena('sparrow');assert.equal(sim('sparrow').api.fleet.size,2,'both hulls in one
 fire();assert.equal(B.run('shipHP'),B.run('shipMaxHP()')-era.AMMO.ammo.damage,'Sparrow: full PvP');assert.equal(A.run('shots.length'),0,'shot stops on the hull');
 assert.ok(B.run('notices=[...crew.values()][0].notices||[];notices.some(n=>n.includes("Alpha"))'),'target crew told who is shooting');
 const vBefore=B.run('ship.getLinearVelocity().x');fire('punch');assert.ok(B.run('ship.getLinearVelocity().x')>vBefore+1,'punch ammo knocks the target');
-arena('finch');fire();assert.equal(B.run('shipHP'),B.run('shipMaxHP()')-era.AMMO.ammo.damage,'Finch I: PvP (re-enabled in ℵ28)');
+arena('finch');fire();assert.equal(B.run('shipHP'),B.run('shipMaxHP()'),'Finch I: no PvP');
 arena('finch2');fire();assert.equal(B.run('shipHP'),B.run('shipMaxHP()')-era.AMMO.ammo.damage,'Finch II: PvP');
 // Combat rating (ℵ27++): players×400 + RC turrets×100 + (width+height)×20. Over 2500 in Finch: 60% fire-rate penalty (ℵ30).
 assert.equal(era.combatRating(1,2,{l:-5,r:5,t:-4,b:3}),400+200+(11+8)*20);
-assert.deepEqual(A.run(`(()=>{const b0=bounds;bounds={l:-30,r:30,t:-20,b:20};const f=[shipCombatRating(),fireRateFactor('finch'),fireRateFactor('finch2'),fireRateFactor('sparrow')];bounds=b0;return JSON.stringify(f);})()`),JSON.stringify([400+A.run('mounts.filter(m=>m.type==="turret").length')*100+(61+41)*20,1.6,1.6,1]),'a big ship fires 60% slower in Finch only');
+assert.deepEqual(A.run(`(()=>{const b0=bounds;bounds={l:-30,r:30,t:-20,b:20};const f=[shipCombatRating(),fireRateFactor('finch'),fireRateFactor('finch2'),fireRateFactor('sparrow')];bounds=b0;return JSON.stringify(f);})()`),JSON.stringify([400+A.run('mounts.filter(m=>m.type==="turret").length')*100+(61+41)*20,1,1.6,1]),'a big ship fires 60% slower in Finch II only (Finch I has no PvP)');
 assert.equal(A.run("fireRateFactor('finch')"),1,'a starter-size ship is not slowed');
 B.run('bounds={l:-5,r:5,t:-4,b:3};rebuildShell();rebuildMounts();updateShipMass()');arena('freeport');fire();assert.equal(B.run('shipHP'),B.run('shipMaxHP()'),'safe zone');
-console.log('PASS: one shared world per zone; PvP in Sparrow and both Finch zones (ℵ28), none in safe zones; combat rating over 2500 slows turret fire in Finch (ℵ30: 60%); punch knockback; hit notices.');
+console.log('PASS: one shared world per zone; PvP in Sparrow and Finch II (ℵ28), none in Finch I or safe zones; combat rating over 2500 slows turret fire in Finch II (ℵ30: 60%); punch knockback; hit notices.');
 
 // Ships collide instead of passing through each other.
 arena('sparrow');{const p=sim('sparrow').api.zsShip('A');sim('sparrow').api.zsPlaceShip('A',{x:p.x,y:p.y,vx:30,vy:0});}step(150);

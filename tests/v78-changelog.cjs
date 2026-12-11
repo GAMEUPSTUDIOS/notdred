@@ -46,8 +46,8 @@ assert.equal(era.CRITICAL.objectHitChance,.33);assert.equal(era.CRITICAL.deleteC
 
 // ℵ27++ combat rating, ℵ30 60% fire-rate penalty in Finch for ships over 2500.
 assert.equal(era.combatRating(2,4,{l:-10,r:10,t:-5,b:5}),2*400+4*100+(21+11)*20);
-run("bindCrew('u');globalThis.b0=bounds;bounds={l:-30,r:30,t:-20,b:20};zone='finch';");const slow=run('turretReload(mounts.find(m=>m.type==="turret"))'),k=run('fireRateFactor()');run("zone='sparrow';");const fast=run('turretReload(mounts.find(m=>m.type==="turret"))');run("bounds=b0;zone='freeport';");
-assert.equal(k,1.6);assert.ok(Math.abs(slow-fast*1.6)<1e-9,'turrets 60% slower in Finch');
+run("bindCrew('u');globalThis.b0=bounds;bounds={l:-30,r:30,t:-20,b:20};zone='finch2';");const slow=run('turretReload(mounts.find(m=>m.type==="turret"))'),k=run('fireRateFactor()');run("zone='sparrow';");const fast=run('turretReload(mounts.find(m=>m.type==="turret"))');run("bounds=b0;zone='freeport';");
+assert.equal(k,1.6);assert.ok(Math.abs(slow-fast*1.6)<1e-9,'turrets 60% slower in Finch II');
 
 // ℵ16 derelict timer; ℵ33 15-minute missions; ℵ25 recycler 80%; ℵ21 two turrets per controller; ℵ6 16 rounds in every turret.
 assert.deepEqual(era.DERELICT_SECONDS,{safe:30,other:300});assert.equal(era.MISSIONS.durationSeconds,900);assert.equal(era.RECYCLE_RETURN,.8);
