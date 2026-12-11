@@ -45,15 +45,16 @@ function ejectTurretAmmo(m){if(piloting||P.Vec2.distance(localPlayer(),mountPoin
 function hatchClear(t){const q=hatchOutput(t);if(q.x<bounds.l+.85||q.x>bounds.r-.85||q.y<bounds.t+.85||q.y>bounds.b-.85)return false;let clear=true;inside.queryAABB(new P.AABB(V(q.x-.34,q.y-.34),V(q.x+.34,q.y+.34)),f=>{if(!f.isSensor()&&f.getBody()!==player){clear=false;return false;}return true;});return clear;}
 
 // Takes the nearest allowed loose world item near a hatch (on a server, from the shared zone).
-// Loot within LOOT_REACH of the ship's hull (any part of it, not just the hatch) can be drawn in; the one nearest
-// the hatch comes first. (It used to be 9 units from the hatch itself, so most of a big ship never collected.)
-const LOOT_REACH=7;
+// An item hatch draws in a drop box only while the box touches the ship: its outline (4×4 m, turned however it
+// lies) overlaps the hull's, give or take LOOT_TOUCH. It used to reach 10 m out from the hull, and 9 m from the hatch,
+// so ships collected boxes they never touched. The one nearest the hatch comes first.
+const LOOT_TOUCH=.25,LOOT_HALF=2;
 // The hull's outline in the world, attachments included: straight from the ship's bounds (it never rotates). It used to be
 // gathered from every fixture of the hull for every hatch, every tick — on a big ship that was most of the server's time.
 function hullRect(){const p=ship.getPosition(),e=shipExtents();return {l:p.x+e.l,t:p.y+e.t,r:p.x+e.r,b:p.y+e.b};}
-function hullBox(){const r=hullRect(),m=3;return {l:r.l-m,t:r.t-m,r:r.r+m,b:r.b+m};}
-function nearHull(p,box){if(!box)return false;const dx=Math.max(box.l-p.x,0,p.x-box.r),dy=Math.max(box.t-p.y,0,p.y-box.b);return Math.hypot(dx,dy)<LOOT_REACH;}
-function claimWorldLoot(hp,allow){if(!worldLoot.length)return null;const box=hullBox();let i=null,best=Infinity;for(const c of worldLoot){if(!allow(c.type)||(c.grace||0)>0)continue;const p=c.body.getPosition();if(!nearHull(p,box)&&P.Vec2.distance(p,hp)>=9)continue;const d=P.Vec2.distance(p,hp);if(d<best&&lootReachable(c)){best=d;i=c;}}if(!i)return null;world.destroyBody(i.body);worldLoot.splice(worldLoot.indexOf(i),1);return {type:i.type,count:i.count};}
+function hullBox(){return hullRect();}
+function touchesHull(c,box){if(!box)return false;const p=c.body.getPosition(),a=c.body.getAngle(),h=LOOT_HALF*(Math.abs(Math.cos(a))+Math.abs(Math.sin(a)))+LOOT_TOUCH;return p.x+h>=box.l&&p.x-h<=box.r&&p.y+h>=box.t&&p.y-h<=box.b;}
+function claimWorldLoot(hp,allow){if(!worldLoot.length)return null;const box=hullBox();let i=null,best=Infinity;for(const c of worldLoot){if(!allow(c.type)||(c.grace||0)>0)continue;const p=c.body.getPosition();if(!touchesHull(c,box))continue;const d=P.Vec2.distance(p,hp);if(d<best&&lootReachable(c)){best=d;i=c;}}if(!i)return null;world.destroyBody(i.body);worldLoot.splice(worldLoot.indexOf(i),1);return {type:i.type,count:i.count};}
 // Where a hatch puts the next item: its outlet, or a tile or two further in when something sits on the outlet (an item
 // left there used to jam the hatch for good). A same-type stack on the outlet with room takes it instead.
 function hatchSpot(t,type,count){const a=(t.rotation||0)*Math.PI/2,n=V(-Math.sin(a),Math.cos(a)),q0=hatchOutput(t);
